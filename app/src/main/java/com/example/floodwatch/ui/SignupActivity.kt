@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.floodwatch.databinding.ActivitySignupBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -104,7 +105,7 @@ class SignupActivity : AppCompatActivity() {
 
             lifecycleScope.launch {
                 try {
-                    SupabaseClient.client.auth.signUpWith(
+                    val user = SupabaseClient.client.auth.signUpWith(
                         provider = Email,
                         redirectUrl = SupabaseClient.VERIFY_EMAIL_REDIRECT
                     ) {
@@ -117,6 +118,14 @@ class SignupActivity : AppCompatActivity() {
                             put("privacy_version", LegalPolicy.PRIVACY_VERSION)
                             put("legal_accepted_at", Instant.now().toString())
                         }
+                    }
+
+                    // Confirmed duplicate signups may return a sanitized user instead
+                    // of an error. Only an explicitly empty identity list is evidence;
+                    // a missing list or a null result must not imply a duplicate.
+                    if (user?.identities?.isEmpty() == true) {
+                        showExistingAccountNotice()
+                        return@launch
                     }
 
                     // ── Show Verification Dialog ───────────────────
@@ -138,6 +147,12 @@ class SignupActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     binding.buttonSignUp.isEnabled = true
                     binding.buttonSignUp.setText(R.string.create_account)
+                    if (e is AuthRestException &&
+                        e.error in setOf("user_already_exists", "email_exists")
+                    ) {
+                        showExistingAccountNotice()
+                        return@launch
+                    }
                     val message = when (e.toUiError()) {
                         UiError.OFFLINE -> R.string.error_offline
                         UiError.TIMEOUT -> R.string.error_timeout
@@ -152,6 +167,24 @@ class SignupActivity : AppCompatActivity() {
         binding.textViewLogin.setOnClickListener {
             finish()
         }
+    }
+
+    private fun showExistingAccountNotice() {
+        binding.buttonSignUp.isEnabled = true
+        binding.buttonSignUp.setText(R.string.create_account)
+        binding.editTextEmail.error = getString(R.string.signup_account_exists)
+        MaterialAlertDialogBuilder(
+            this,
+            R.style.ThemeOverlay_FloodWatch_MaterialAlertDialog
+        )
+            .setTitle(R.string.signup_account_exists_title)
+            .setMessage(R.string.signup_account_exists)
+            .setPositiveButton("Go to Login") { _, _ ->
+                startActivity(Intent(this, LoginActivity::class.java))
+                finish()
+            }
+            .setNegativeButton("Try Another Email", null)
+            .show()
     }
 
     private fun setupLegalLinks() {
