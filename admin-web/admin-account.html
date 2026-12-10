@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Barangay Admin Account | FloodWatch</title>
+  <link rel="icon" type="image/jpeg" href="assets/floodwatch-logo.jpg">
+  <link rel="stylesheet" href="style.css?v=20261210-password-toggle">
+  <script>
+    // Capture callback state before the Auth SDK consumes/removes its fragment.
+    window.FloodWatchCallback = { hash: location.hash, search: location.search };
+    if (new URLSearchParams(location.hash.slice(1)).has('setup')) {
+      history.replaceState(null, '', location.pathname);
+    }
+    try { document.documentElement.dataset.theme = localStorage.getItem('floodwatch-admin-theme') || 'light'; } catch (_) {}
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="auth-client.js"></script>
+  <script defer src="admin-account.js?v=20261210-password-toggle"></script>
+</head>
+<body>
+<main id="loginScreen" class="account-screen">
+  <section class="login-card account-card" aria-labelledby="accountTitle">
+    <div class="login-logo">
+      <img class="brand-logo" src="assets/floodwatch-logo.jpg" alt="FloodWatch logo">
+      <span>FloodWatch</span><span class="badge">ADMIN</span>
+    </div>
+    <h2 id="accountTitle">Barangay admin setup</h2>
+    <p id="accountDescription">Checking your secure setup invitation...</p>
+    <div id="accountMessage" class="account-message" role="status" aria-live="polite"></div>
+
+    <form id="registerForm" hidden>
+      <label class="field-label" for="officialName">Assigned staff name</label>
+      <input class="field-input" id="officialName" autocomplete="name" maxlength="120" required>
+      <label class="field-label" for="setupEmail">Barangay email</label>
+      <input class="field-input" id="setupEmail" type="email" autocomplete="email" maxlength="254" required>
+      <label class="field-label" for="setupPassword">Password</label>
+      <input class="field-input" id="setupPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <label class="field-label" for="setupPasswordConfirm">Confirm password</label>
+      <input class="field-input" id="setupPasswordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <p class="account-hint">Use at least 12 characters and the exact email invited by your Main Admin. Each official has a separate account. This is not a mobile resident account.</p>
+      <button class="btn-primary" type="submit">Create account &amp; send confirmation</button>
+      <button class="account-link" id="showResume" type="button">Already registered? Confirm email, then sign in</button>
+    </form>
+
+    <form id="resumeForm" hidden>
+      <label class="field-label" for="resumeEmail">Email used during setup</label>
+      <input class="field-input" id="resumeEmail" type="email" autocomplete="email" required>
+      <label class="field-label" for="resumePassword">Password</label>
+      <input class="field-input" id="resumePassword" type="password" autocomplete="current-password" required>
+      <button class="btn-primary" type="submit">Sign in &amp; activate admin account</button>
+      <button class="account-link" id="resendConfirmation" type="button">Resend confirmation email</button>
+    </form>
+
+    <section id="activatePanel" hidden>
+      <p id="activationIdentity"></p>
+      <button class="btn-primary" id="activateAccount" type="button">Activate this barangay admin account</button>
+      <button class="account-link" id="switchAccount" type="button">Use a different account</button>
+    </section>
+
+    <form id="forgotForm" hidden>
+      <label class="field-label" for="forgotEmail">Admin email</label>
+      <input class="field-input" id="forgotEmail" type="email" autocomplete="email" required>
+      <button class="btn-primary" type="submit">Send password reset link</button>
+    </form>
+
+    <form id="resetForm" hidden>
+      <label class="field-label" for="newPassword">New password</label>
+      <input class="field-input" id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <label class="field-label" for="newPasswordConfirm">Confirm new password</label>
+      <input class="field-input" id="newPasswordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <button class="btn-primary" type="submit">Save new password</button>
+    </form>
+
+    <nav class="account-footer">
+      <a href="index.html">Back to admin sign in</a>
+      <a href="admin-account.html?mode=forgot">Forgot password?</a>
+    </nav>
+  </section>
+</main>
+</body>
+</html>

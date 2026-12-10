@@ -1,6 +1,7 @@
 package com.example.floodwatch.ui
 
 import com.example.floodwatch.data.SupabaseClient
+import com.example.floodwatch.data.AccountAccess
 import com.example.floodwatch.util.UiError
 import com.example.floodwatch.util.toUiError
 import com.example.floodwatch.R
@@ -89,6 +90,7 @@ class LoginActivity : AppCompatActivity() {
                         return@launch
                     }
 
+                    if (rejectAdminAccount()) return@launch
                     startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
                     finish()
 
@@ -147,6 +149,7 @@ class LoginActivity : AppCompatActivity() {
                 auth.awaitInitialization()
                 val session = auth.currentSessionOrNull()
                 if (session?.user?.emailConfirmedAt != null) {
+                    if (rejectAdminAccount()) return@launch
                     startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
                     finish()
                 }
@@ -164,6 +167,19 @@ class LoginActivity : AppCompatActivity() {
     override fun onStop() {
         restoreJob?.cancel()
         super.onStop()
+    }
+
+    private suspend fun rejectAdminAccount(): Boolean {
+        if (!AccountAccess.isBarangayAdmin()) return false
+        SupabaseClient.client.auth.signOut()
+        binding.buttonLogin.isEnabled = true
+        binding.buttonLogin.setText(R.string.login_to_dashboard)
+        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_FloodWatch_MaterialAlertDialog)
+            .setTitle("Admin account")
+            .setMessage("This barangay account is for the FloodWatch admin website only. Use a separate resident account for the mobile app.")
+            .setPositiveButton("OK", null)
+            .show()
+        return true
     }
 
     private fun handleEmailVerificationLink(incomingIntent: Intent?) {

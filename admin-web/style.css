@@ -48,6 +48,48 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+[hidden] { display: none !important; }
+.account-screen { padding: 32px 16px; }
+.login-card.account-card { width: min(100%, 460px); }
+.account-card .field-label { display: block; }
+.account-card p { line-height: 1.6; }
+.account-card .account-hint { margin: 0 0 16px; font-size: 12px; }
+.account-message { font-size: 13px; line-height: 1.6; margin-bottom: 18px; overflow-wrap: anywhere; color: var(--green); }
+.account-message:empty { display: none; }
+.account-message.is-error { color: var(--red); }
+.account-footer { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 24px; text-align: center; }
+.account-footer a, .account-link { color: var(--text-muted); font: inherit; font-size: 13px; text-underline-offset: 3px; }
+.account-link { display: block; background: none; border: 0; text-decoration: underline; cursor: pointer; margin: 18px auto 0; line-height: 1.5; }
+.account-link:focus-visible, .account-footer a:focus-visible { outline: 2px solid var(--blue-light); outline-offset: 4px; }
+.btn-primary:disabled, .account-link:disabled { opacity: .6; cursor: wait; }
+.officials-dialog { width: min(1050px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 28px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); overflow-y: auto; }
+.officials-dialog::backdrop { background: rgba(0, 20, 30, .65); }
+.officials-heading { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.officials-dialog p { font-size: 13px; line-height: 1.6; color: var(--text-muted); margin: 8px 0 16px; }
+.official-invite-form { display: grid; grid-template-columns: 2fr 1fr auto; align-items: end; gap: 14px; margin-bottom: 20px; }
+.official-invite-form label { display: block; }
+.official-invite-form .field-input { margin: 0; }
+.official-invite-form .btn-primary { margin: 0; height: 43px; }
+.official-action { padding: 8px 12px; margin: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; font: inherit; font-size: 12px; }
+.official-action:disabled { opacity: .5; cursor: wait; }
+.official-action:focus-visible { outline: 2px solid var(--blue-light); outline-offset: 2px; }
+.created-invitation { padding: 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px; }
+.official-table-wrap { overflow-x: auto; margin: 14px 0 28px; }
+.official-table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.official-table-wrap th, .official-table-wrap td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.official-table-wrap th { color: var(--text-muted); }
+.official-activity { padding-left: 18px; padding-right: 12px; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; margin-top: 12px; max-height: min(280px, 40vh); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.official-activity:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.password-field { position: relative; }
+.password-field .field-input { padding-right: 68px; }
+.password-toggle { position: absolute; right: 6px; top: 2px; min-height: 38px; min-width: 54px; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; font-size: 12px; }
+.password-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+@media (max-width: 640px) {
+  .officials-dialog { padding: 18px; }
+  .official-invite-form { grid-template-columns: 1fr; }
+  .official-table-wrap table { min-width: 650px; }
+}
+
 body {
   font-family: 'DM Sans', sans-serif;
   background: var(--navy);

@@ -1,6 +1,7 @@
 package com.example.floodwatch.ui
 
 import com.example.floodwatch.data.SupabaseClient
+import com.example.floodwatch.data.AccountAccess
 import com.example.floodwatch.notification.PushNotificationManager
 import com.example.floodwatch.R
 
@@ -12,6 +13,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -30,6 +32,7 @@ import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -59,7 +62,24 @@ class HomeActivity : AppCompatActivity() {
                 finish()
                 return@launch
             }
-            initializeHome(savedInstanceState)
+            try {
+                if (AccountAccess.isBarangayAdmin()) {
+                    SupabaseClient.client.auth.signOut()
+                    Toast.makeText(this@HomeActivity, "Barangay admin accounts must use the admin website.", Toast.LENGTH_LONG).show()
+                    startActivity(Intent(this@HomeActivity, LoginActivity::class.java).putExtra("from_logout", true))
+                    finish()
+                    return@launch
+                }
+                initializeHome(savedInstanceState)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Fail closed if role verification is unavailable. Do not render
+                // resident screens using an unverified restored session.
+                Toast.makeText(this@HomeActivity, "Unable to verify account access. Please connect and sign in again.", Toast.LENGTH_LONG).show()
+                startActivity(Intent(this@HomeActivity, LoginActivity::class.java).putExtra("from_logout", true))
+                finish()
+            }
         }
     }
 

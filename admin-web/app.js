@@ -1,10 +1,15 @@
-const { createClient } = supabase;
+const sb = window.FloodWatchAuth.client;
 
-const SUPABASE_URL = 'https://jhjkfkgixkqbofehwwtn.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impoamtma2dpeGtxYm9mZWh3d3RuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMjI2MTQsImV4cCI6MjA5MDg5ODYxNH0._rQSdzdaMt97KqP_QLdu2E9LmRS3MqdeQz_EUVpVISY';
-
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-const ADMIN_EMAIL = 'floodwatchstaana@gmail.com';
+function setLoginPasswordVisible(visible) {
+  document.getElementById('adminPassword').type = visible ? 'text' : 'password';
+  const toggle = document.getElementById('toggleLoginPassword');
+  toggle.textContent = visible ? 'Hide' : 'Show';
+  toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+  toggle.setAttribute('aria-pressed', String(visible));
+}
+document.getElementById('toggleLoginPassword').addEventListener('click', () => {
+  setLoginPasswordVisible(document.getElementById('adminPassword').type === 'password');
+});
 
 let currentTab = 'PENDING';
 let selectedSeverity = 'ADVISORY';
@@ -76,36 +81,44 @@ async function confirmVerify(category) {
 // ── AUTH ──────────────────────────────────────────────────────
 async function adminLogin() {
   const email = document.getElementById('adminEmail').value.trim();
-  const pass  = document.getElementById('adminPassword').value;
-  document.getElementById('loginError').textContent = '';
-
-  if (!email || !pass) {
-    document.getElementById('loginError').textContent = 'Please fill in all fields.';
+  const password = document.getElementById('adminPassword').value;
+  const status = document.getElementById('loginError');
+  const button = document.getElementById('adminSignIn');
+  status.textContent = '';
+  if (!email || !password) {
+    status.textContent = 'Please fill in all fields.';
     return;
   }
-
-  const btn = document.querySelector('.btn-primary');
-  btn.textContent = 'Signing in…';
-  btn.disabled = true;
-
-  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-
-  if (error) {
-    document.getElementById('loginError').textContent = error.message;
-    btn.textContent = 'Sign In →';
-    btn.disabled = false;
-  } else if (data.user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-    await sb.auth.signOut();
-    document.getElementById('loginError').textContent = 'This account is not authorized for the admin panel.';
-    btn.textContent = 'Sign In →';
-    btn.disabled = false;
-  } else {
-    document.getElementById('adminEmailDisplay').textContent = data.user.email;
-    showDashboard();
+  button.disabled = true;
+  button.textContent = 'Signing in...';
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await enterAdminDashboard();
+  } catch (error) {
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    status.textContent = error.message || 'Unable to sign in. Please try again.';
+  } finally {
+    document.getElementById('adminPassword').value = '';
+    setLoginPasswordVisible(false);
+    button.disabled = false;
+    button.textContent = 'Sign In';
   }
 }
 
+async function enterAdminDashboard() {
+  const { data, error } = await sb.auth.getUser();
+  if (error) throw error;
+  if (!data.user?.email_confirmed_at || !await window.FloodWatchAuth.isAdmin()) {
+    throw new Error('This account does not have admin access. Residents must use the mobile app. If setup is pending, reopen your setup link to activate your account.');
+  }
+  document.getElementById('adminEmailDisplay').textContent = data.user.email;
+  await window.FloodWatchOfficials.refreshAccess();
+  showDashboard();
+}
+
 async function logout() {
+  window.FloodWatchOfficials.clear();
   if (reportsRealtimeChannel) await sb.removeChannel(reportsRealtimeChannel);
   if (alertsRealtimeChannel) await sb.removeChannel(alertsRealtimeChannel);
   await sb.auth.signOut();
@@ -507,17 +520,44 @@ function showToast(msg, type) {
 }
 
 // ── INIT ──────────────────────────────────────────────────────
-sb.auth.getSession().then(({ data }) => {
-  if (data.session?.user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-    document.getElementById('adminEmailDisplay').textContent = data.session.user.email;
-    showDashboard();
-  } else if (data.session) {
-    sb.auth.signOut();
+// All restored sessions are re-checked against the database, never an email list.
+async function initializeAdminLogin() {
+  try {
+    const { data, error } = await sb.auth.getSession();
+    if (error) throw error;
+    if (data.session) await enterAdminDashboard();
+  } catch (error) {
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    document.getElementById('loginError').textContent = error.message;
   }
-});
+  const { data, error } = await sb.rpc('admin_registration_open');
+  document.getElementById('createAdminAccount').hidden = !error && data === false;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   syncThemeControls();
+  initializeAdminLogin();
+
+  // RLS revokes writes immediately. Recheck visible sessions to also remove
+  // stale dashboard/management UI after deactivation or role transfer.
+  let checkingAccess = false;
+  async function recheckAccess() {
+    if (checkingAccess || document.getElementById('dashboard').style.display !== 'block') return;
+    checkingAccess = true;
+    try {
+      if (!await window.FloodWatchAuth.isAdmin()) throw new Error('Admin access is no longer active. Contact your Main Admin.');
+      await window.FloodWatchOfficials.refreshAccess();
+    } catch (error) {
+      window.FloodWatchOfficials.clear();
+      document.getElementById('dashboard').style.display = 'none';
+      document.getElementById('loginScreen').style.display = 'flex';
+      document.getElementById('reportsList').replaceChildren();
+      document.getElementById('activeAlertsList').replaceChildren();
+      document.getElementById('loginError').textContent = error.message;
+    } finally { checkingAccess = false; }
+  }
+  window.addEventListener('focus', recheckAccess);
+  setInterval(recheckAccess, 60000);
 
   document.getElementById('adminPassword').addEventListener('keydown', e => {
     if (e.key === 'Enter') adminLogin();
