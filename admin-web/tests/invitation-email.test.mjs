@@ -35,6 +35,7 @@ assert.equal(sent[0].subject, 'FloodWatch Sta. Ana — Invitation bilang Baranga
 assert.ok(sent[0].html.includes('Set up official account</a>'));
 assert.ok(sent[0].html.includes(`href="https://floodwatch-admin.x10.mx/admin-account.html#setup=${token}"`));
 assert.ok(sent[0].text.includes('Main Admin') && sent[0].html.includes('hiwalay na signup email'));
+assert.equal(sent[0].html.split(token).length - 1, 1);
 assert.ok(!sent[0].html.includes('evil.invalid'));
 assert.ok(!/<script|<img|<form/i.test(sent[0].html));
 const formatted = invitationMessage('https://example.invalid/?a=1&b="<test>', '2026-12-10T11:58:18Z');

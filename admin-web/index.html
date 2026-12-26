@@ -20,7 +20,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261210-password-toggle" />
+  <link rel="stylesheet" href="style.css?v=history-2" />
 </head>
 <body>
 
@@ -30,6 +30,7 @@
     <span class="theme-icon" aria-hidden="true"></span>
     <span class="theme-label">Dark mode</span>
   </button>
+  <div class="welcome-art" aria-hidden="true"><span>STA. ANA · TAYTAY, RIZAL</span><strong>FloodWatch</strong></div>
   <div class="login-card">
     <div class="login-logo">
       <img class="brand-logo" src="assets/floodwatch-logo.jpg" alt="FloodWatch logo" />
@@ -38,7 +39,7 @@
     </div>
     <h2>Welcome back</h2>
     <p>Sign in to manage flood reports and alerts</p>
-    <div class="field-label">Email</div>
+    <label class="field-label" for="adminEmail">Email</label>
     <input class="field-input" type="email" id="adminEmail" placeholder="admin@floodwatch.com" />
     <label class="field-label" for="adminPassword">Password</label>
     <div class="password-field">
@@ -56,6 +57,15 @@
 
 <!-- DASHBOARD -->
 <div id="dashboard">
+  <nav class="rail" aria-label="Dashboard sections">
+    <div class="rail-brand"><img src="assets/floodwatch-logo.jpg" alt="" width="36" height="36"><span>FloodWatch</span></div>
+    <a href="#dashboard" title="Overview" aria-label="Overview"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></a>
+    <a href="#reports" title="Flood reports" aria-label="Flood reports"><svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM13 3v6h6M9 13h6M9 17h4"/></svg><span>Flood reports</span></a>
+    <a href="#publish" title="Post flood alert" aria-label="Post flood alert"><svg viewBox="0 0 24 24"><path d="M3 9h5l11-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-6"/></svg><span>Post flood alert</span></a>
+    <a href="#published" title="Active alerts" aria-label="Active alerts"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 21h4"/></svg><span>Active alerts</span></a>
+    <a href="#alert-history" title="Alert history" aria-label="Alert history"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg><span>Alert history</span></a>
+    <label class="collapse"><input type="checkbox" aria-label="Collapse sidebar"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16m7-11-3 3 3 3"/></svg><span>Collapse sidebar</span></label>
+  </nav>
   <nav class="navbar">
     <div class="nav-left">
       <img class="brand-logo brand-logo-small" src="assets/floodwatch-logo.jpg" alt="" />
@@ -74,42 +84,52 @@
     </div>
   </nav>
 
+  <header class="operations-heading">
+    <p>STA. ANA · TAYTAY, RIZAL</p>
+    <h1>Flood monitoring dashboard</h1>
+    <p>Review community flood reports and manage barangay alerts.</p>
+  </header>
+
   <div class="stats-bar">
     <div class="stat-item">
-      <div class="stat-icon pending">⏳</div>
+      <div class="stat-icon pending"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
       <div class="stat-info">
         <div class="num" id="statPending">—</div>
         <div class="label">Pending Reports</div>
+        <div class="stat-note">Awaiting review</div>
       </div>
     </div>
     <div class="stat-item">
-      <div class="stat-icon verified">✅</div>
+      <div class="stat-icon verified"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 22 4-2a8 8 0 0 0 4-7V5l-8-3-8 3v8a8 8 0 0 0 4 7z"/><path d="m9 12 2 2 4-4"/></svg></div>
       <div class="stat-info">
         <div class="num" id="statVerified">—</div>
         <div class="label">Verified Reports</div>
+        <div class="stat-note">Reviewed incidents</div>
       </div>
     </div>
     <div class="stat-item">
-      <div class="stat-icon alerts">📢</div>
+      <div class="stat-icon alerts"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v3h4l9 4V6l-9 5zM7 14l2 6h3l-2-5m10-6v6"/></svg></div>
       <div class="stat-info">
         <div class="num" id="statAlerts">—</div>
         <div class="label">Active Alerts</div>
+        <div class="stat-note">Published and active</div>
       </div>
     </div>
     <div class="stat-item">
-      <div class="stat-icon history">📂</div>
+      <div class="stat-icon history"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3zM3 11h18"/></svg></div>
       <div class="stat-info">
         <div class="num" id="statHistory">—</div>
         <div class="label">Report History</div>
+        <div class="stat-note">Past report decisions</div>
       </div>
     </div>
   </div>
 
   <div class="main-layout">
     <!-- LEFT: Reports -->
-    <div class="left-panel">
+    <div class="left-panel" id="reports" tabindex="-1">
       <div class="panel-header">
-        <div class="panel-title">Flood Reports</div>
+        <h2 class="panel-title">Flood Reports</h2>
         <div class="tabs">
           <button class="tab active" onclick="switchTab('PENDING', this)">Pending <span class="count" id="tabCountPending">0</span></button>
           <button class="tab" onclick="switchTab('VERIFIED', this)">Verified <span class="count" id="tabCountVerified">0</span></button>
@@ -124,38 +144,143 @@
     </div>
 
     <!-- RIGHT: Post Alert -->
-    <div class="right-panel">
-      <div class="panel-title">📢 Post Flood Alert</div>
-      <div class="alert-form">
-        <div class="form-group">
-          <div class="field-label">Title</div>
-          <input class="form-input" id="alertTitle" placeholder="e.g. Flood Warning — Sta. Ana, Taytay" />
-        </div>
-        <div class="form-group">
-          <div class="field-label">Message</div>
-          <textarea class="form-textarea" id="alertMessage" placeholder="Describe the flood situation…"></textarea>
-        </div>
-        <div class="form-group">
-          <div class="field-label">Severity Level</div>
-          <div class="severity-picker">
-            <div class="sev-option sev-advisory selected" onclick="selectSeverity('ADVISORY', this)">🟢 Advisory</div>
-            <div class="sev-option sev-watch" onclick="selectSeverity('WATCH', this)">🟡 Watch</div>
-            <div class="sev-option sev-warning" onclick="selectSeverity('WARNING', this)">🔴 Warning</div>
-            <div class="sev-option sev-critical" onclick="selectSeverity('CRITICAL', this)">🟣 Critical</div>
+    <div class="right-panel" id="publish" tabindex="-1">
+      <a class="compose-link" href="#publish">+ Post Flood Alert</a>
+      <section class="composer">
+        <header class="view-title">
+          <div><h1>Post Flood Alert</h1><p>Prepare a public update for residents of Sta. Ana, Taytay.</p></div>
+          <a href="#published">View active alerts →</a>
+        </header>
+        <div class="write-grid">
+          <div class="alert-form paper">
+            <h2>Alert details</h2>
+            <div class="form-group">
+              <div class="label-row"><label for="alertTitle">Title</label><span id="titleCount">0 / 200</span></div>
+              <input class="form-input" id="alertTitle" maxlength="200" aria-describedby="titleCount" placeholder="e.g. Flood watch near the market">
+            </div>
+            <div class="form-group">
+              <div class="label-row"><label for="alertMessage">Message</label><span id="messageCount">0 / 2,000</span></div>
+              <textarea class="form-textarea" id="alertMessage" maxlength="2000" aria-describedby="messageCount" placeholder="Include the location, current conditions and what residents should do."></textarea>
+            </div>
+            <div class="form-group" role="group" aria-labelledby="severityLabel">
+              <div id="severityLabel">Severity level</div>
+              <div class="severity-picker">
+                <button type="button" class="sev-option tone-0 selected" aria-pressed="true" onclick="selectSeverity('ADVISORY',this)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 11v5m0-9v.3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>Advisory</button>
+                <button type="button" class="sev-option tone-1" aria-pressed="false" onclick="selectSeverity('WATCH',this)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Watch</button>
+                <button type="button" class="sev-option tone-2" aria-pressed="false" onclick="selectSeverity('WARNING',this)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5Q12 1 14 5l8 14Q23 21 20 21H4Q1 21 2 19ZM12 10v4m0 3v.2"/></svg>Warning</button>
+                <button type="button" class="sev-option tone-3" aria-pressed="false" onclick="selectSeverity('CRITICAL',this)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8ZM12 7v6m0 3v.2"/></svg>Critical</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="alertExpiryHours">Automatically expire after</label>
+              <select class="form-input" id="alertExpiryHours">
+                <option value="1">1 hour</option><option value="6">6 hours</option>
+                <option value="12">12 hours</option><option value="24" selected>24 hours</option>
+                <option value="48">2 days</option><option value="72">3 days</option>
+              </select>
+              <div class="expiry-note"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg><span id="expiryHint"></span></div>
+            </div>
+            <button type="button" class="btn-post-alert" id="reviewAlert"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3"/></svg> Review &amp; post alert</button>
           </div>
+          <aside class="compose-aside">
+            <div class="preview-art">
+              <h2><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2"/></svg>Live preview</h2>
+              <div class="notice tone-0" id="notice">
+                <div class="notice-app"><img src="assets/floodwatch-logo.jpg" width="26" height="26" alt="">FloodWatch <span>now</span></div>
+                <span class="level" id="previewLevel"></span>
+                <h3 id="previewTitle"></h3>
+                <p id="previewText"></p>
+              </div>
+              <small>Sample notification · Appearance varies by device</small>
+            </div>
+            <section class="paper guide">
+              <h2>Severity guide</h2>
+              <dl>
+                <div class="tone-0"><dt><i></i>Advisory</dt><dd>General information for residents.</dd></div>
+                <div class="tone-1"><dt><i></i>Watch</dt><dd>Conditions may worsen. Stay updated.</dd></div>
+                <div class="tone-2"><dt><i></i>Warning</dt><dd>Flooding is affecting the area.</dd></div>
+                <div class="tone-3"><dt><i></i>Critical</dt><dd>Urgent threat to safety.</dd></div>
+              </dl>
+            </section>
+          </aside>
         </div>
-        <button class="btn-post-alert" onclick="postAlert()">Post Alert →</button>
-      </div>
+      </section>
 
-      <div class="active-alerts">
-        <div class="active-alerts-title">Active Alerts</div>
-        <div id="activeAlertsList"><div class="loading">Loading…</div></div>
+      <div class="active-alerts" id="published" tabindex="-1">
+        <header class="view-title">
+          <div><h2 class="active-alerts-title">Active Alerts</h2><p class="monitor-only">Monitor published alerts and their expiry times in Philippine time.</p></div>
+          <a href="#publish" class="compose-link monitor-only">+ Post Flood Alert</a>
+        </header>
+        <div class="level-stats monitor-only">
+          <div class="paper tone-0"><div><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 11v5m0-9v.3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg></div><div>Advisory<strong id="count0">—</strong></div></div>
+          <div class="paper tone-1"><div><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg></div><div>Watch<strong id="count1">—</strong></div></div>
+          <div class="paper tone-2"><div><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5Q12 1 14 5l8 14Q23 21 20 21H4Q1 21 2 19ZM12 10v4m0 3v.2"/></svg></div><div>Warning<strong id="count2">—</strong></div></div>
+          <div class="paper tone-3"><div><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8ZM12 7v6m0 3v.2"/></svg></div><div>Critical<strong id="count3">—</strong></div></div>
+        </div>
+        <section class="feed">
+          <div class="feed-tools monitor-only">
+            <h3>Published alerts <span id="matchCount" role="status"></span></h3>
+            <label class="query"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6"/></svg><input class="form-input" type="search" id="alertSearch" aria-label="Search alerts" placeholder="Search alerts…"></label>
+            <select class="form-input" id="severityFilter" aria-label="Filter by severity">
+              <option value="">All severities</option>
+              <option value="ADVISORY">Advisory</option>
+              <option value="WATCH">Watch</option>
+              <option value="WARNING">Warning</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+          </div>
+          <div id="activeAlertsList"><div class="loading">Loading…</div></div>
+        </section>
       </div>
     </div>
+
+    <section id="alert-history" tabindex="-1" aria-labelledby="historyTitle">
+      <header class="view-title">
+        <div>
+          <h1 id="historyTitle">Alert History</h1>
+          <p>Past flood alerts · Read-only · Philippine time (PHT)</p>
+        </div>
+        <button id="refreshHistory" type="button">Refresh history</button>
+      </header>
+      <div class="history-stats" role="group" aria-label="Filter by end reason">
+        <button data-reason="" aria-pressed="true">All alerts <strong>—</strong></button>
+        <button data-reason="expired" aria-pressed="false">Expired <strong>—</strong></button>
+        <button data-reason="manual" aria-pressed="false">Manually deactivated <strong>—</strong></button>
+      </div>
+      <div class="paper">
+        <div class="history-tools">
+          <label>Search alerts<input class="form-input" id="historySearch" type="search" placeholder="Search title or message"></label>
+          <label>Severity<select id="historySeverity" class="form-input">
+            <option value="">All severities</option>
+            <option value="ADVISORY">Advisory</option><option value="WATCH">Watch</option>
+            <option value="WARNING">Warning</option><option value="CRITICAL">Critical</option>
+          </select></label>
+          <label>Posted on<input id="historyDate" type="date" class="form-input"></label>
+          <button type="button" id="clearHistoryFilters">Reset filters</button>
+        </div>
+        <p class="history-note">Select an alert for the full message.</p>
+        <div class="history-grid history-head" aria-hidden="true"><span>Alert</span><span>Severity</span><span>Posted</span><span>End reason</span><span>Deactivated</span></div>
+        <div id="historyRows"></div>
+        <footer class="history-footer">
+          <span id="historyStatus" role="status"></span>
+          <button type="button" id="historyPrev">Previous</button>
+          <button type="button" id="historyNext">Next</button>
+        </footer>
+      </div>
+    </section>
   </div>
 </div>
 
 
+<dialog id="confirmPost" aria-labelledby="confirmHeading">
+  <h2 id="confirmHeading">Publish this alert?</h2>
+  <p>This will send a public alert to FloodWatch residents.</p>
+  <div class="review-copy"><strong id="reviewLevel"></strong><h3 id="reviewTitle"></h3><p id="reviewText"></p></div>
+  <div class="review-actions">
+    <button type="button" id="cancelPost" autofocus>Keep editing</button>
+    <button type="button" id="publishNow">Publish alert</button>
+  </div>
+</dialog>
 <!-- VERIFY MODAL -->
 <div class="verify-modal-overlay" id="verifyModal" onclick="closeVerifyModal()">
   <div class="verify-modal" onclick="event.stopPropagation()">
@@ -223,6 +348,6 @@
 
 <script src="auth-client.js"></script>
 <script src="officials.js"></script>
-<script src="app.js?v=20261210-password-toggle"></script>
+<script src="app.js?v=private-images-1"></script>
 </body>
 </html>

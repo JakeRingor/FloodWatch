@@ -118,6 +118,7 @@ async function enterAdminDashboard() {
 }
 
 async function logout() {
+  clearReportImages();
   window.FloodWatchOfficials.clear();
   if (reportsRealtimeChannel) await sb.removeChannel(reportsRealtimeChannel);
   if (alertsRealtimeChannel) await sb.removeChannel(alertsRealtimeChannel);
@@ -130,6 +131,7 @@ function showDashboard() {
   document.getElementById('dashboard').style.display = 'block';
   loadAllReports();
   loadActiveAlerts();
+  alertHistory.refresh();
   setupRealtimeRefresh();
 }
 
@@ -144,7 +146,10 @@ function setupRealtimeRefresh() {
   }
   if (!alertsRealtimeChannel) {
     alertsRealtimeChannel = sb.channel('admin-alert-refresh')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'flood_alerts' }, loadActiveAlerts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'flood_alerts' }, () => {
+        loadActiveAlerts();
+        alertHistory.refresh();
+      })
       .subscribe();
   }
 }
@@ -185,6 +190,7 @@ async function loadAllReports() {
 
 function renderReports(tab) {
   const list = document.getElementById('reportsList');
+  clearReportImages();
 
   let reports;
   if (tab === 'HISTORY') {
@@ -207,7 +213,7 @@ function renderReports(tab) {
 
   if (!reports.length) {
     const labels = { PENDING: 'pending', VERIFIED: 'verified', HISTORY: 'history', ARCHIVE: 'archived', TRASH: 'trashed' };
-    list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>No ${labels[tab] || tab.toLowerCase()} reports</p></div>`;
+    list.innerHTML = `<div class="empty-state"><div class="icon" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 4h7l4 4v12H7zM14 4v5h4m-8 4h5m-5 3h5"/></svg></div><p>No ${labels[tab] || tab.toLowerCase()} reports</p>${tab === 'PENDING' ? '<small>New reports from residents will appear here for review.</small>' : ''}</div>`;
     return;
   }
 
@@ -231,8 +237,9 @@ function renderReports(tab) {
   list.innerHTML = reports.map(r => {
     const safeId = encodeURIComponent(String(r.id || ''));
     const safeImageUrl = sanitizeImageUrl(r.image_url);
-    const encodedImageUrl = encodeURIComponent(safeImageUrl);
+
     const severity = Math.min(Math.max(Number(r.severity) || 0, 0), 4);
+    const hasWheelAnalysis = r.wheel_estimated_depth_cm != null;
     return `
   <div class="report-card">
     <div class="report-card-header">
@@ -243,18 +250,16 @@ function renderReports(tab) {
       <span class="report-date">${formatDate(tab === 'TRASH' ? r.deleted_at : tab === 'ARCHIVE' ? r.archived_at : r.created_at)}</span>
     </div>
     <div class="report-content">
+      ${safeImageUrl || hasWheelAnalysis ? `<div class="report-media">
       ${safeImageUrl ? `
         <img class="report-thumb"
-          src="${escapeAttribute(safeImageUrl)}"
+          data-photo="${escapeAttribute(safeImageUrl)}"
           alt="Report photo"
-          data-lightbox-url="${escapeAttribute(encodedImageUrl)}"
-          onclick="openLightbox(decodeURIComponent(this.dataset.lightboxUrl))"
+          referrerpolicy="no-referrer"
+          onclick="if (this.hasAttribute('src')) openLightbox(this.src)"
           onerror="this.style.display='none'"/>
       ` : ''}
-      <div class="report-info">
-        <div class="report-flood-level">💧 ${escapeHtml(r.flood_level || 'Unknown Level')}</div>
-        <div class="report-address">📍 ${escapeHtml(r.address || 'No address provided')}</div>
-        ${r.wheel_estimated_depth_cm != null ? `
+        ${hasWheelAnalysis ? `
           <div class="wheel-analysis-info">
             <strong>🛞 Wheel Analysis</strong>
             <span>Estimated depth: ${escapeHtml(Number(r.wheel_estimated_depth_cm).toFixed(1))} cm</span>
@@ -264,6 +269,10 @@ function renderReports(tab) {
             <small>Experimental estimate; verify actual conditions.</small>
           </div>
         ` : ''}
+      </div>` : ''}
+      <div class="report-info">
+        <div class="report-flood-level">💧 ${escapeHtml(r.flood_level || 'Unknown Level')}</div>
+        <div class="report-address">📍 ${escapeHtml(r.address || 'No address provided')}</div>
         ${r.description ? `<div class="report-description">${escapeHtml(r.description)}</div>` : ''}
       </div>
     </div>
@@ -294,6 +303,8 @@ function renderReports(tab) {
       </div>` : ''}
   </div>`;
   }).join('');
+  loadReportImages(list);
+
 }
 
 async function updateReport(id, status) {
@@ -358,78 +369,334 @@ async function permanentlyDeleteReport(id) {
 }
 
 // ── ALERTS ────────────────────────────────────────────────────
+// Alert workspace: use the same draft, server RPC and realtime channel in every view.
+const levels = ['ADVISORY', 'WATCH', 'WARNING', 'CRITICAL'];
+const byId = id => document.getElementById(id);
+const manilaTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+});
+const formatTime = date => manilaTime.format(date);
+const labelFor = level => level[0] + level.slice(1).toLowerCase();
+const draftHours = () => Number(byId('alertExpiryHours').value);
+
 function selectSeverity(sev, el) {
   selectedSeverity = sev;
-  document.querySelectorAll('.sev-option').forEach(o => o.classList.remove('selected'));
-  el.classList.add('selected');
+  document.querySelectorAll('.sev-option').forEach(option => {
+    option.classList.toggle('selected', option === el);
+    option.setAttribute('aria-pressed', String(option === el));
+  });
+  updatePreview();
+}
+
+function updatePreview() {
+  const title = byId('alertTitle').value;
+  const message = byId('alertMessage').value;
+  byId('titleCount').textContent = title.length + ' / 200';
+  byId('messageCount').textContent = message.length.toLocaleString('en-US') + ' / 2,000';
+  byId('notice').className = 'notice tone-' + levels.indexOf(selectedSeverity);
+  byId('previewLevel').textContent = labelFor(selectedSeverity);
+  byId('previewTitle').textContent = title.trim() || 'Your alert title';
+  byId('previewText').textContent = message.trim() || 'Your message will appear here as you type.';
+  byId('expiryHint').textContent = 'If posted now, expires ' + formatTime(Date.now() + draftHours()*3600000) + ' PHT';
+}
+
+function reviewDraft() {
+  const title = byId('alertTitle').value.trim();
+  const message = byId('alertMessage').value.trim();
+  if (!title || !message) {
+    byId(title ? 'alertMessage' : 'alertTitle').focus();
+    showToast('Please fill in title and message', 'error');
+    return;
+  }
+  byId('reviewTitle').textContent = title;
+  byId('reviewText').textContent = message;
+  byId('reviewLevel').textContent = labelFor(selectedSeverity) + ' · Expires after ' +
+    byId('alertExpiryHours').selectedOptions[0].textContent;
+  byId('confirmPost').showModal();
 }
 
 async function postAlert() {
-  const title   = document.getElementById('alertTitle').value.trim();
-  const message = document.getElementById('alertMessage').value.trim();
-
-  if (!title || !message) { showToast('Please fill in title and message', 'error'); return; }
-
-  const btn = document.querySelector('.btn-post-alert');
-  btn.textContent = 'Posting…';
-  btn.disabled = true;
-
-  const { error } = await sb.from('flood_alerts').insert({
-    title, message,
-    severity: selectedSeverity,
-    is_active: true
-  });
-
-  btn.textContent = 'Post Alert →';
-  btn.disabled = false;
-
-  if (error) { showToast('Error: ' + error.message, 'error'); return; }
-
-  showToast('📢 Alert posted!', 'success');
-  document.getElementById('alertTitle').value = '';
-  document.getElementById('alertMessage').value = '';
-  loadActiveAlerts();
+  const dialog = byId('confirmPost');
+  const btn = byId('reviewAlert');
+  if (!dialog.open || btn.disabled) return;
+  dialog.close();
+  const title = byId('alertTitle').value.trim();
+  const message = byId('alertMessage').value.trim();
+  if (!title || !message) return;
+  const controls = document.querySelectorAll('.alert-form :is(input,textarea,button,select)');
+  controls.forEach(el => el.disabled = true);
+  btn.setAttribute('aria-busy', 'true');
+  try {
+    const { error } = await sb.rpc('post_flood_alert_with_expiry', {
+      p_title: title, p_message: message, p_severity: selectedSeverity, p_hours: draftHours()
+    });
+    if (error) throw error;
+    showToast('Alert posted! Expires in ' + byId('alertExpiryHours').selectedOptions[0].textContent + '.', 'success');
+    byId('alertTitle').value = '';
+    byId('alertMessage').value = '';
+    updatePreview();
+    loadActiveAlerts();
+  } catch (error) {
+    showToast('Error: ' + error.message, 'error');
+  } finally {
+    controls.forEach(el => el.disabled = false);
+    btn.removeAttribute('aria-busy');
+  }
 }
+
+let alerts = [];
+let alertStatus = 'loading';
+let alertRequest = 0;
+let expiryTimer;
+const inDashboard = () => byId('dashboard').style.display === 'block';
 
 async function loadActiveAlerts() {
-  const { data, error } = await sb
-    .from('flood_alerts')
-    .select('*')
-    .eq('is_active', true)
-    .order('created_at', { ascending: false });
-
-  const list = document.getElementById('activeAlertsList');
-  document.getElementById('statAlerts').textContent = data?.length || 0;
-
-  if (error || !data?.length) {
-    list.innerHTML = '<div style="color:var(--text-dim);font-size:12px;padding:8px 0">No active alerts</div>';
-    return;
+  if (!inDashboard()) return;
+  const request = ++alertRequest;
+  try {
+    const { data, error } = await sb.from('flood_alerts').select('*')
+      .eq('is_active', true).gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false });
+    if (request !== alertRequest || !inDashboard()) return;
+    if (error) throw error;
+    alerts = data || [];
+    alertStatus = 'ready';
+  } catch {
+    if (request !== alertRequest || !inDashboard()) return;
+    alertStatus = 'error';
   }
-
-  list.innerHTML = data.map(a => {
-    const safeId = encodeURIComponent(String(a.id || ''));
-    const title = escapeHtml(a.title || 'Untitled alert');
-    const severity = escapeHtml(a.severity || 'ADVISORY');
-    const rawMessage = String(a.message || '');
-    const preview = escapeHtml(rawMessage.substring(0, 50));
-    return `
-    <div class="alert-item">
-      <div class="alert-item-info">
-        <div class="title">${title}</div>
-        <div class="msg">${severity} · ${preview}${rawMessage.length > 50 ? '…' : ''}</div>
-      </div>
-      <button class="btn-deactivate" onclick="deactivateAlert(decodeURIComponent('${safeId}'))">Deactivate</button>
-    </div>
-  `;
-  }).join('');
+  renderAlerts();
 }
+
+function updateTimers() {
+  clearTimeout(expiryTimer);
+  if (!inDashboard() || alertStatus !== 'ready') return;
+  const now = Date.now();
+  let delay = 30000;
+  for (const a of alerts) {
+    const left = Date.parse(a.expires_at) - now;
+    if (left <= 0) return renderAlerts();
+    delay = Math.min(delay, left, left < 60000 ? 1000 : 30000);
+  }
+  document.querySelectorAll('#activeAlertsList .time-left').forEach(row => {
+    const end = Number(row.dataset.end);
+    const total = end - Number(row.dataset.start);
+    const remaining = Math.max(0, end - now);
+    const minutes = Math.ceil(remaining / 60000);
+    const label = remaining < 60000 ? Math.ceil(remaining / 1000) + 's' :
+      (minutes >= 60 ? Math.floor(minutes/60) + 'h ' : '') + minutes%60 + 'm';
+    row.querySelector('span').textContent = label + ' remaining';
+    row.querySelector('progress').value = total > 0 ? Math.min(1, remaining / total) : 0;
+  });
+  if (alerts.length) expiryTimer = setTimeout(updateTimers, delay);
+}
+
+function renderAlerts() {
+  if (!inDashboard()) return;
+  const now = Date.now();
+  alerts = alerts.filter(a => Date.parse(a.expires_at) > now && a.is_active !== false);
+  const full = location.hash === '#published';
+  const filter = full && byId('severityFilter').value;
+  const term = full && byId('alertSearch').value.trim().toLowerCase();
+  const shown = alerts.filter(a => (!filter || filter === a.severity) &&
+    (!term || [a.title,a.message].some(value => String(value || '').toLowerCase().includes(term))));
+  const list = byId('activeAlertsList');
+  const ready = alertStatus === 'ready';
+  byId('statAlerts').textContent = ready ? alerts.length : '—';
+  levels.forEach((level,i) => {
+    byId('count'+i).textContent = ready ? alerts.filter(a => a.severity === level).length : '—';
+  });
+  byId('matchCount').textContent = ready ? shown.length : '—';
+  if (!ready || !shown.length) {
+    list.replaceChildren();
+    const status = document.createElement('div');
+    status.className = 'alert-state';
+    status.textContent = !ready ? (alertStatus === 'loading' ? 'Loading alerts…' : 'Could not load alerts.') :
+      alerts.length ? 'No alerts match your filters.' : 'No active alerts';
+    list.append(status);
+    if (alertStatus === 'error' || (ready && alerts.length)) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.textContent = ready ? 'Clear filters' : 'Try again';
+      action.onclick = ready ? () => {
+        byId('severityFilter').value = byId('alertSearch').value = '';
+        renderAlerts();
+      } : loadActiveAlerts;
+      status.append(action);
+    }
+  } else {
+    list.innerHTML = shown.map(a => {
+      const title = escapeHtml(a.title || 'Untitled alert');
+      const level = a.severity || 'ADVISORY';
+      const message = String(a.message || '');
+      const start = Date.parse(a.created_at);
+      const end = Date.parse(a.expires_at);
+      return `<article class="alert-item tone-${levels.indexOf(level)}">
+        <div class="alert-item-info">
+          <span class="level">${escapeHtml(labelFor(level))}</span>
+          <h3 class="title">${title}</h3>
+          <p class="msg">${escapeHtml(!full && message.length > 80 ? message.slice(0,80)+'…' : message)}</p>
+          ${full ? `<div class="timestamps"><span>Posted <b>${Number.isFinite(start) ? formatTime(start) : '—'}</b></span><span>Expires <b>${formatTime(end)}</b></span></div>` : ''}
+        </div>
+        ${full ? `<div class="time-left" data-start="${start}" data-end="${end}"><span></span><progress aria-label="Alert time remaining" max="1"></progress></div>` : ''}
+        <button type="button" class="btn-deactivate" aria-label="Deactivate: ${escapeAttribute(a.title)}">Deactivate</button>
+      </article>`;
+    }).join('');
+    list.querySelectorAll('.btn-deactivate').forEach((button,i) => {
+      button.onclick = () => deactivateAlert(shown[i].id);
+    });
+  }
+  updateTimers();
+}
+
+byId('alertSearch').addEventListener('input', renderAlerts);
+byId('severityFilter').addEventListener('change', renderAlerts);
+byId('reviewAlert').addEventListener('click', reviewDraft);
+byId('cancelPost').addEventListener('click', () => byId('confirmPost').close());
+byId('publishNow').addEventListener('click', postAlert);
+document.querySelector('.alert-form').addEventListener('input', updatePreview);
+window.addEventListener('hashchange', () => {
+  byId('confirmPost').close();
+  updatePreview();
+  renderAlerts();
+  alertHistory.refresh();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && inDashboard()) {
+    updatePreview();
+    updateTimers();
+    alertHistory.refresh();
+  }
+});
+updatePreview();
+setInterval(() => { if (inDashboard() && location.hash === '#publish') updatePreview(); }, 30000);
+
 
 async function deactivateAlert(id) {
   const { error } = await sb.from('flood_alerts').update({ is_active: false }).eq('id', id);
   if (error) { showToast('Error: ' + error.message, 'error'); return; }
   showToast('Alert deactivated', '');
   loadActiveAlerts();
+  alertHistory.refresh();
 }
+
+// This view reads immutable snapshots. Never infer an end reason from an
+// expiry date: old alerts may have been manually stopped before expiry.
+const alertHistory = (() => {
+  const reasons = { expired: 'Expired', manual: 'Manually deactivated', unknown: '—' };
+  const buttons = [...document.querySelectorAll('.history-stats button')];
+  const list = byId('historyRows');
+  const status = byId('historyStatus');
+  const search = byId('historySearch');
+  const severity = byId('historySeverity');
+  const date = byId('historyDate');
+  const pageSize = 10;
+  const dateTime = new Intl.DateTimeFormat('en-US', {
+    timeZone:'Asia/Manila', year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'
+  });
+  const dayKey = new Intl.DateTimeFormat('sv-SE', {
+    timeZone:'Asia/Manila', year:'numeric', month:'2-digit', day:'2-digit'
+  });
+  const stamp = value => Number.isFinite(Date.parse(value)) ? dateTime.format(new Date(value)) : 'Not recorded';
+  let rows = [], reason = '', page = 0, request = 0;
+
+  function rowMarkup(row) {
+    const key = Object.hasOwn(reasons, row.end_reason) ? row.end_reason : 'unknown';
+    const level = levels.includes(row.severity) ? row.severity : null;
+    return `<details data-event="${escapeAttribute(row.history_id)}">
+      <summary class="history-grid">
+        <strong>${escapeHtml(row.title || 'Untitled alert')}</strong>
+        <span class="level tone-${levels.indexOf(level)}">${level ? labelFor(level) : '—'}</span>
+        <span class="history-date" data-label="Posted">${stamp(row.created_at)}</span>
+        <span class="history-reason ${key}">${reasons[key]}</span>
+        <span class="history-date" data-label="Deactivated">${stamp(row.deactivated_at)}</span>
+      </summary>
+      <div class="history-body"><p>${escapeHtml(row.message || 'No message recorded.')}</p>
+        <small>Scheduled expiry: ${stamp(row.expires_at)}</small>
+      </div>
+    </details>`;
+  }
+
+  function render() {
+    const term = search.value.trim().toLowerCase();
+    const matches = rows.filter(row =>
+      (!term || [row.title,row.message].some(value => String(value || '').toLowerCase().includes(term))) &&
+      (!severity.value || row.severity === severity.value) &&
+      (!date.value || row.postedDay === date.value));
+    for (const button of buttons) {
+      const filter = button.dataset.reason;
+      button.setAttribute('aria-pressed', String(reason === filter));
+      button.querySelector('strong').textContent = filter ? matches.filter(r => r.end_reason === filter).length : matches.length;
+    }
+    const filtered = reason ? matches.filter(r => r.end_reason === reason) : matches;
+    page = Math.max(0, Math.min(page, Math.ceil(filtered.length / pageSize) - 1));
+    const start = page * pageSize;
+    const visible = filtered.slice(start, start + pageSize);
+    const expanded = new Set([...list.querySelectorAll('details[open]')].map(el => el.dataset.event));
+    list.innerHTML = visible.map(rowMarkup).join('');
+    for (const item of list.children) item.open = expanded.has(item.dataset.event);
+    byId('historyPrev').disabled = page === 0;
+    byId('historyNext').disabled = start + pageSize >= filtered.length;
+    status.textContent = visible.length ? `${start+1}–${start+visible.length} of ${filtered.length} alerts`
+      : rows.length ? 'No matching alerts. Try resetting the filters.' : 'No past alerts yet.';
+  }
+
+  function filter() {
+    page = 0;
+    render();
+  }
+
+  function clear() {
+    request++;
+    rows = [];
+    search.value = severity.value = date.value = reason = '';
+    filter();
+  }
+
+  async function refresh() {
+    const current = ++request;
+    if (!inDashboard() || location.hash !== '#alert-history') return;
+    status.textContent = 'Loading history…';
+    const result = [];
+    try {
+      // Cursor-based batches avoid skipping rows when new alerts end during a read.
+      for (;;) {
+        let query = sb.from('flood_alert_history')
+          .select('history_id,title,message,severity,created_at,expires_at,deactivated_at,end_reason')
+          .order('history_id', { ascending:false }).limit(200);
+        if (result.length) query = query.lt('history_id', result[result.length-1].history_id);
+        const { data, error } = await query;
+        if (current !== request || !inDashboard()) return;
+        if (error) throw error;
+        result.push(...data);
+        if (data.length < 200) break;
+      }
+      rows = result.map(row => ({...row, postedDay: Number.isFinite(Date.parse(row.created_at))
+        ? dayKey.format(new Date(row.created_at)) : ''}));
+      render();
+    } catch {
+      if (current !== request) return;
+      status.textContent = rows.length ? 'Refresh failed. Showing previous results.' : 'Could not load alerts. Select Refresh history to try again.';
+    }
+  }
+
+  for (const button of buttons) button.onclick = () => { reason = button.dataset.reason; filter(); };
+  search.oninput = severity.onchange = date.onchange = filter;
+  byId('clearHistoryFilters').onclick = () => {
+    search.value = severity.value = date.value = reason = '';
+    filter();
+  };
+  function movePage(step) {
+    page += step;
+    render();
+    list.querySelector('summary')?.focus({preventScroll:true});
+    list.scrollIntoView({block:'start'});
+  }
+  byId('historyPrev').onclick = () => movePage(-1);
+  byId('historyNext').onclick = () => movePage(1);
+  byId('refreshHistory').onclick = refresh;
+  return { clear, refresh };
+})();
 
 // ── LIGHTBOX ──────────────────────────────────────────────────
 function openLightbox(url) {
@@ -502,13 +769,60 @@ function escapeAttribute(value) {
   return escapeHtml(value).replaceAll('`', '&#096;');
 }
 
+// Keep the database URL as a stable reference, not a public download.
+// Only request storage keys from the configured project. No tokens in DOM.
+let reportObserver;
+const reportBlobs = new Set();
+let reportGeneration = 0;
+function clearReportImages() {
+  reportGeneration++;
+  if (document.getElementById('lightbox')?.classList.contains('open') &&
+      document.getElementById('dashboard').style.display === 'none') closeLightbox();
+  reportObserver?.disconnect();
+  for (const url of reportBlobs) URL.revokeObjectURL(url);
+  reportBlobs.clear();
+}
+
 function sanitizeImageUrl(value) {
   if (!value) return '';
   try {
-    const url = new URL(String(value), window.location.href);
-    return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+    const url = new URL(String(value));
+    if (url.origin !== new URL(sb.supabaseUrl).origin || url.username || url.password) return '';
+    const prefix = '/storage/v1/object/public/flood-reports/';
+    if (!url.pathname.startsWith(prefix)) return '';
+    const key = url.pathname.slice(prefix.length);
+    return /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+[.][a-zA-Z0-9]+$/.test(key) ? key : '';
+  } catch (_) { return ''; }
+}
+
+async function showReportImage(img, generation) {
+  const key = img.dataset.photo;
+  if (generation !== reportGeneration || !img.isConnected) return;
+  try {
+    const { data, error } = await sb.storage.from('flood-reports').download(key);
+    if (generation !== reportGeneration || !img.isConnected) return;
+    if (error || !data) throw new Error('Unavailable');
+    const url = URL.createObjectURL(data);
+    reportBlobs.add(url);
+    img.src = url;
   } catch (_) {
-    return '';
+    img.alt = 'Photo unavailable. Refresh to retry.';
+  }
+}
+
+function loadReportImages(list) {
+  const generation = reportGeneration;
+  if ('IntersectionObserver' in window) {
+    reportObserver = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        observer.unobserve(entry.target);
+        showReportImage(entry.target, generation);
+      }
+    }, {rootMargin: '240px'});
+  }
+  for (const img of list.querySelectorAll('img[data-photo]')) {
+    if (reportObserver) reportObserver.observe(img);
+    else showReportImage(img, generation);
   }
 }
 
@@ -551,7 +865,14 @@ document.addEventListener('DOMContentLoaded', () => {
       window.FloodWatchOfficials.clear();
       document.getElementById('dashboard').style.display = 'none';
       document.getElementById('loginScreen').style.display = 'flex';
+      clearReportImages();
       document.getElementById('reportsList').replaceChildren();
+      ++alertRequest;
+      clearTimeout(expiryTimer);
+      alerts = [];
+      alertStatus = 'loading';
+      alertHistory.clear();
+      byId('confirmPost').close();
       document.getElementById('activeAlertsList').replaceChildren();
       document.getElementById('loginError').textContent = error.message;
     } finally { checkingAccess = false; }

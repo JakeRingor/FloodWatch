@@ -17,6 +17,12 @@ function mockSdk(options) {
   window.supabase = { createClient: () => {
     if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
     const client = {
+      supabaseUrl: 'https://project.example.invalid',
+      storage: {from: bucket => ({download: async key => {
+        state.calls.push({name:'photo',bucket,key});
+        const data = await (await fetch('/assets/floodwatch-logo.jpg')).blob();
+        return {data};
+      }})},
       rpc: async (name, args) => {
         state.calls.push({ name, args });
         if (state.missingMigration) return { error: { code: 'PGRST202' } };
@@ -24,6 +30,7 @@ function mockSdk(options) {
         if (name === 'validate_admin_setup_token') return { data: state.valid && state.open };
         if (name === 'get_admin_setup_invitation') return { data: { email: state.bootstrap ? null : 'official@example.invalid' } };
         if (name === 'is_barangay_admin') return { data: state.isAdmin };
+        if (name === 'post_flood_alert_with_expiry') return { data: 'timed-alert-id' };
         if (name === 'is_barangay_main_admin') return { data: state.isMain === true };
         if (name === 'list_barangay_officials') return { data: state.members || [] };
         if (name === 'list_official_invitations') return { data: state.invitations || [] };
@@ -77,7 +84,32 @@ function mockSdk(options) {
         resetPasswordForEmail: async (email, options) => { state.calls.push({ name: 'resetPasswordForEmail', email, options }); return {}; },
         updateUser: async () => { state.calls.push({ name: 'updateUser' }); return {}; }
       },
-      from: () => {
+      from: table => {
+        if (table === 'flood_alert_history') {
+          let before = Infinity;
+          const entries = state.archive || [];
+          const query = {
+            select:()=>query, order:()=>query, limit:()=>query,
+            lt:(_,cursor)=>{before=cursor;return query;},
+            then:resolve=>resolve({data:entries.filter(a=>a.history_id<before).slice(0,200),error:null})
+          };
+          return query;
+        }
+        if (table === 'flood_alerts') {
+          let update;
+          const chain = {
+            select: () => chain, gt: () => chain,
+            update: value => {update=value;return chain;},
+            eq: (field,id) => {
+              if (!update) return chain;
+              state.calls.push({name:'deactivate',field,id,update});
+              state.rows = state.rows.filter(a=>a.id!==id);
+              return {error:null};
+            },
+            order: () => ({data: state.rows || [],error:null})
+          };
+          return chain;
+        }
         const chain = new Proxy({}, { get: (_, name) => name === 'then' ? resolve => resolve({ data: [], error: null }) : () => chain });
         return chain;
       },
@@ -221,7 +253,193 @@ const server = http.createServer((req, res) => {
     await login.getByText('This account does not have admin access.', { exact: false }).waitFor();
     ok(!await login.locator('#dashboard').isVisible(), 'resident cannot enter admin dashboard');
     const admin = await pageFor('/index.html', { open: false, isAdmin: true, session: verifiedUser });
+    await admin.getByRole('heading', { name: 'Flood monitoring dashboard' }).waitFor();
+    const mobileDashboard = await pageFor('/index.html', { open: false, isAdmin: true, session: verifiedUser }, null, { width: 390, height: 844 });
+    await mobileDashboard.getByRole('heading', { name: 'Flood monitoring dashboard' }).waitFor();
+    ok(await mobileDashboard.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'dashboard fits mobile viewport');
+    if (process.env.FLOODWATCH_UI_PREVIEW === '1') {
+      const output = path.resolve(root, '../tmp/admin-history-preview');
+      fs.mkdirSync(output, { recursive: true });
+      for (const [name, page, theme] of [['dashboard-light', admin, 'light'], ['dashboard-dark', admin, 'dark'], ['dashboard-mobile', mobileDashboard, 'light']]) {
+        await page.getByText('No pending reports', { exact: true }).waitFor();
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        if (await page.locator('html').getAttribute('data-theme') !== theme) {
+          await page.locator('#dashboard .theme-toggle').click();
+        }
+        await page.screenshot({ path: path.join(output, name + '.png'), fullPage: true });
+      }
+      if (await admin.locator('html').getAttribute('data-theme') === 'dark') {
+        await admin.locator('#dashboard .theme-toggle').click();
+      }
+    }
     await admin.locator('#dashboard').waitFor({ state: 'visible' });
+    const shots=path.resolve(root,'../tmp/admin-history-preview');
+    fs.mkdirSync(shots,{recursive:true});
+    const samples=[
+      ['WATCH','Rising water near the public market','Water levels are rising along the market access road. Watch for updates from the barangay.',6,52],
+      ['WARNING','Road closure at Riverside Drive','The lower stretch of Riverside Drive is closed to vehicles. Use the designated diversion route.',12,164],
+      ['ADVISORY','Rainfall update for Sta. Ana','Light rain continues in the area. Report any flooded streets through the FloodWatch app.',24,785],
+      ['ADVISORY','Drainage maintenance on Mabini Street','Crews are clearing drains along Mabini Street this afternoon.',24,1120]
+    ];
+    for(const [page,mobile] of [[admin,false],[mobileDashboard,true]]) {
+      await page.emulateMedia({reducedMotion:'reduce'});
+      if(!mobile) await page.setViewportSize({width:1600,height:960});
+      await page.evaluate(async samples=>{
+        const now=Date.now();
+        testState.rows=samples.map(([severity,title,message,hours,age],i)=>({
+          id:'sample-'+i, severity,title,message,is_active:true,
+          created_at:new Date(now-age*60000).toISOString(),
+          expires_at:new Date(now+(hours*60-age)*60000).toISOString()
+        }));
+        await loadActiveAlerts();
+      },samples);
+      await page.locator('.rail [href="#publish"]').click();
+      await page.fill('#alertTitle','Flood watch along Highway 2000');
+      await page.fill('#alertMessage','Water is rising near the Phase 2 entrance in Sta. Ana. Please monitor barangay updates before travelling through the area.');
+      await page.locator('.sev-option.tone-1').click();
+      await page.selectOption('#alertExpiryHours','6');
+      ok(await page.textContent('#previewLevel')==='Watch' && await page.textContent('#previewText')===await page.inputValue('#alertMessage'),'live severity and message');
+      for(const theme of mobile?['light']:['light','dark']) {
+        if(await page.locator('html').getAttribute('data-theme')!==theme) await page.locator('#dashboard .theme-toggle').click();
+        for(const view of ['publish','published']){
+          await page.locator('.rail [href="#'+view+'"]').click();
+          await page.waitForFunction(view=>location.hash==='#'+view && (view==='publish'||document.querySelectorAll('.time-left').length===4),view);
+          await page.evaluate(()=>scrollTo(0,0));
+          ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'fits '+view+' '+theme+(mobile?' mobile':' desktop'));
+          await page.screenshot({path:path.join(shots,view+'-'+(mobile?'mobile':theme)+'.png'),fullPage:true});
+        }
+      }
+      ok(await page.textContent('#count0')==='2' && await page.locator('progress').count()===4,'severity breakdown and timers');
+      await page.selectOption('#severityFilter','ADVISORY');
+      await page.fill('#alertSearch','mabini');
+      ok(await page.locator('.alert-item').count()===1,'search and severity intersect');
+      await page.fill('#alertSearch','not present');
+      await page.locator('.alert-state button').click();
+      await page.locator('.btn-deactivate').first().click();
+      await page.waitForFunction(()=>document.querySelectorAll('.alert-item').length===3);
+      ok(await page.evaluate(()=>testState.calls.some(c=>c.name==='deactivate' && c.id==='sample-0' && c.update.is_active===false)),'deactivate updates correct row');
+      await page.evaluate(async()=>{
+        testState.rows[0].expires_at=new Date(Date.now()+400).toISOString();
+        await loadActiveAlerts();
+      });
+      await page.waitForFunction(()=>document.querySelectorAll('.alert-item').length===2);
+      ok(await page.textContent('#statAlerts')==='2','expired alert removed without refresh');
+      await page.evaluate(async()=>{testState.rows=[];await loadActiveAlerts();});
+      await page.evaluate(()=>{
+        testState.archive=Array.from({length:12},(_,i)=>({
+          history_id:12-i,
+          title:['Flood watch along Highway 2000','Rising water near the public market','Rainfall update for Sta. Ana','Road closure at Riverside Drive','Drainage maintenance on Mabini Street'][i] || 'Barangay update '+(12-i),
+          message:i===0?'Sample alert for the Highway 2000 area.':'Sample advisory.',
+          severity:['WATCH','WARNING','ADVISORY','CRITICAL'][i%4],
+          created_at:new Date(Date.parse('2026-12-11T17:00:00Z')-i*36000000).toISOString(),
+          expires_at:'2026-12-12T00:00:00Z',
+          end_reason:i===2?'unknown':i%3?'manual':'expired',
+          deactivated_at:i===2?null:i%3?'2026-12-11T18:00:00Z':'2026-12-12T00:00:04Z'
+        }));
+      });
+      await page.locator('.rail [href="#alert-history"]').click();
+      await page.locator('#historyRows details').first().waitFor();
+      ok(!await page.isVisible('#reports') && !await page.isVisible('#publish') && !await page.isVisible('.stats-bar'), 'independent history view');
+      ok(await page.locator('#historyRows details').count()===10 && await page.locator('#historyRows button').count()===0,'read-only paginated list');
+      await page.locator('#historyRows summary').first().click();
+      ok(await page.getByText('Sample alert for the Highway 2000 area.').isVisible(), 'history expands full message');
+      ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'history fits viewport');
+      await page.locator('#toast.show').waitFor({state:'hidden'});
+      await page.screenshot({path:path.join(shots,mobile?'history-mobile.png':'history-dark.png'),fullPage:true});
+      if(!mobile){
+        await page.locator('#dashboard .theme-toggle').click();
+        await page.screenshot({path:path.join(shots,'history-light.png'),fullPage:true});
+      }
+      await page.click('#historyNext');
+      ok(await page.locator('#historyRows details').count()===2,'next page shows remaining alerts');
+      await page.click('#historyPrev');
+      ok(await page.locator('.history-stats button').count()===3 && !(await page.innerText('#alert-history')).includes('Unknown'),'three history cards without Unknown');
+      ok(await page.getByText('Not recorded',{exact:true}).isVisible(),'legacy alert retained in All alerts without guessing end time');
+      await page.click('[data-reason="manual"]');
+      ok(await page.locator('#historyRows details').count()===7,'manual end reason filter');
+      await page.click('[data-reason="expired"]');
+      await page.selectOption('#historySeverity','WATCH');
+      await page.fill('#historyDate','2026-12-12');
+      await page.fill('#historySearch','Highway');
+      ok(await page.locator('#historyRows details').count()===1,'combined expiry, severity, search and PHT day filters');
+      await page.click('#clearHistoryFilters');
+      await page.evaluate(()=>{
+        testState.archive=Array.from({length:201},(_,i)=>({...testState.archive[0],history_id:201-i,title:i===200?'Oldest record':'Other'}));
+      });
+      await page.click('#refreshHistory');
+      await page.fill('#historySearch','Oldest record');
+      ok(await page.locator('#historyRows details').count()===1,'search includes records beyond first database batch');
+      await page.locator('.rail [href="#publish"]').click();
+      if(await page.locator('html').getAttribute('data-theme')==='dark') await page.locator('#dashboard .theme-toggle').click();
+      await page.selectOption('#alertExpiryHours','24');
+      await page.locator('.rail [href="#dashboard"]').click();
+    }
+    for (const page of [admin, mobileDashboard]) {
+      const go = id => page.locator('.rail [href="#' + id + '"]').click();
+      const visible = async () => page.evaluate(() =>
+        ['#reports', '.alert-form', '#published', '.stats-bar']
+          .filter(selector => document.querySelector(selector).getClientRects().length).join(','));
+      ok(await visible() === '#reports,#published,.stats-bar', 'overview omits compose form');
+      await go('reports');
+      ok(await visible() === '#reports', 'reports view only');
+      await go('publish');
+      ok(await visible() === '.alert-form', 'publish view only');
+      await page.locator('#alertTitle').fill('Draft');
+      await go('published');
+      ok(await visible() === '#published', 'active alerts view only');
+      await page.goBack();
+      ok(await page.locator('#alertTitle').isVisible() && await page.locator('#alertTitle').inputValue() === 'Draft', 'back restores draft');
+      await go('dashboard');
+      ok(await visible() === '#reports,#published,.stats-bar', 'overview restored');
+    }
+    await admin.locator('.collapse input').check();
+    await admin.locator('.rail [href="#published"]').click();
+    ok(await admin.locator('#published').isVisible() && !await admin.locator('#reports').isVisible(), 'collapsed navigation works');
+    await admin.locator('.collapse input').uncheck();
+    await admin.locator('.rail [href="#dashboard"]').click();
+    await admin.locator('#publish > .compose-link').click();
+    ok(await admin.locator('#alertExpiryHours').inputValue() === '24', 'alert expiry defaults to 24 hours');
+    await admin.locator('#alertTitle').fill('Local test alert');
+    await admin.locator('#alertMessage').fill('Mock flood warning');
+    await admin.locator('#alertExpiryHours').selectOption('6');
+    await admin.locator('.btn-post-alert').click();
+    ok(await admin.locator('#confirmPost').isVisible() && await admin.textContent('#reviewTitle') === 'Local test alert', 'confirmation displays current draft');
+    await admin.locator('#cancelPost').click();
+    ok(!(await admin.evaluate(() => testState.calls)).some(c => c.name === 'post_flood_alert_with_expiry'), 'cancel does not publish');
+    await admin.locator('.btn-post-alert').click();
+    await admin.locator('#publishNow').click();
+    await admin.waitForFunction(()=>document.getElementById('alertTitle').value === '');
+    ok((await admin.evaluate(()=>testState.calls)).filter(c=>c.name==='post_flood_alert_with_expiry').length===1, 'confirm posts once');
+    await admin.locator('.rail [href="#dashboard"]').click();
+    ok((await admin.evaluate(() => testState.calls)).some(c => c.name === 'post_flood_alert_with_expiry' && c.args.p_hours === 6), 'selected duration sent to server-side alert RPC');
+    for (const [page, mobile] of [[admin, false], [mobileDashboard, true]]) {
+      await page.evaluate(() => {
+        allReports.PENDING = [{
+          id: 'report-fixture', status: 'PENDING', created_at: '2026-12-10T00:00:00Z',
+          image_url: 'https://project.example.invalid/storage/v1/object/public/flood-reports/user-1/report_1.jpg',
+          flood_level: 'MODERATE', description: 'Flood depth: 16–30 cm.',
+          wheel_estimated_depth_cm: 21.2,
+        }];
+        renderReports('PENDING');
+      });
+      const thumb = page.locator('.report-thumb');
+      await thumb.scrollIntoViewIfNeeded();
+      await page.waitForFunction(()=>document.querySelector('.report-thumb')?.naturalWidth > 0);
+      ok(await page.evaluate(()=>document.querySelector('.report-thumb').src.startsWith('blob:') &&
+        testState.calls.some(c=>c.name==='photo' && c.bucket==='flood-reports' && c.key==='user-1/report_1.jpg') &&
+        !sanitizeImageUrl('https://wrong.example.invalid/storage/v1/object/public/flood-reports/user-1/x.jpg')),
+        'private report uses authenticated Storage download and rejects other origins');
+      await thumb.click();
+      await page.waitForFunction(()=>document.getElementById('lightboxImg').src.startsWith('blob:'));
+      await page.evaluate(()=>closeLightbox());
+      const analysis = page.locator('.wheel-analysis-info');
+      const depth = page.locator('.report-info .report-description');
+      const [wheel, details, photo] = await Promise.all([
+        analysis.boundingBox(), depth.boundingBox(), page.locator('.report-thumb').boundingBox(),
+      ]);
+      ok(wheel && details && photo && (mobile ? wheel.y > details.y : wheel.x < details.x && wheel.y >= photo.y + photo.height)
+        && (await depth.textContent()).includes('16–30 cm'), mobile ? 'mobile report stacks depth above wheel analysis' : 'wheel analysis sits below photo and left of flood depth');
+    }
     ok(true, 'restored admin session is checked via database RPC before dashboard');
 
     ok(!await admin.locator('#manageOfficials').isVisible(), 'ordinary official does not see account management');
@@ -311,11 +529,11 @@ const server = http.createServer((req, res) => {
     ok(await invites.locator('#invitationRows tr').count() === 3, 'successful delete refreshes invitation list');
     const preview = await pageFor(`/admin-account.html#setup=${token}`, {}, null, { width: 1280, height: 900 });
     await preview.locator('#registerForm').waitFor({ state: 'visible' });
-    fs.mkdirSync(path.join(root, '../tmp/admin-setup-tests'), { recursive: true });
-    await preview.screenshot({ path: path.join(root, '../tmp/admin-setup-tests/setup-desktop.png'), fullPage: true });
+    fs.mkdirSync(path.join(root, '../tmp/admin-history-preview'), { recursive: true });
+    await preview.screenshot({ path: path.join(root, '../tmp/admin-history-preview/setup-desktop.png'), fullPage: true });
     const mobilePreview = await pageFor(`/admin-account.html#setup=${token}`, {}, null, { width: 390, height: 844 });
     await mobilePreview.locator('#registerForm').waitFor({ state: 'visible' });
-    await mobilePreview.screenshot({ path: path.join(root, '../tmp/admin-setup-tests/setup-mobile.png'), fullPage: true });
+    await mobilePreview.screenshot({ path: path.join(root, '../tmp/admin-history-preview/setup-mobile.png'), fullPage: true });
     ok(errors.length === 0, 'no uncaught browser errors: ' + errors.join(', '));
     console.log(`\n${checks} browser checks passed. Supabase mocked; no real emails sent.`);
   } finally {

@@ -55,7 +55,7 @@ async function generate() {
         status text, severity integer, latitude double precision, longitude double precision,
         flood_level text, image_url text
       );
-      create table public.flood_alerts (id uuid primary key default gen_random_uuid(), title text, message text, is_active boolean default true);
+      create table public.flood_alerts (id uuid primary key default gen_random_uuid(), title text, message text, severity text default 'ADVISORY', is_active boolean default true, created_at timestamptz default now());
       create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       create table storage.objects (id uuid primary key, bucket_id text, name text);
       create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1, '/') $$;
@@ -339,6 +339,106 @@ async function generate() {
     ok(await scalar('select count(*) from public.flood_reports') === preservedReports, 'reports preserved');
     ok(await scalar('select count(*) from storage.objects') === preservedFiles, 'uploaded files preserved');
     ok(await scalar("select exists(select 1 from floodwatch_private.official_audit where action='OFFICIAL_ACCESS_REMOVED' and subject_id=$1)", [ids.resident]), 'access removal audited');
+    await as('postgres');
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261212010000_flood_alert_expiry.sql'), 'utf8'));
+    await as('authenticated', ids.resident);
+    await denied("select public.post_flood_alert_with_expiry('Flood','Testing','WARNING',1)", [], 'resident cannot post timed alerts');
+    await as('authenticated', ids.staff);
+    await denied("select public.post_flood_alert_with_expiry('Flood','Testing','WARNING',999)", [], 'unsupported alert duration rejected');
+    const timedAlert = await scalar("select public.post_flood_alert_with_expiry('Flood','Testing','WARNING',24)");
+    ok(await scalar('select expires_at > now() from public.flood_alerts where id=$1', [timedAlert]), 'admin alert has future expiry');
+    await as('postgres');
+    await db.query("update public.flood_alerts set expires_at=now()-interval '1 minute' where id=$1", [timedAlert]);
+    await as('authenticated', ids.resident);
+    ok(!await scalar('select exists(select 1 from public.flood_alerts where id=$1)', [timedAlert]), 'expired alert hidden from resident by database policy');
+    await as('authenticated', ids.staff);
+    ok(await scalar('select exists(select 1 from public.flood_alerts where id=$1)', [timedAlert]), 'admin retains access to expired alert record');
+    const manual = await scalar("select public.post_flood_alert_with_expiry('Manual','Keep this','WATCH',6)");
+    await as('postgres');
+    const legacy = await scalar("insert into public.flood_alerts(title,is_active) values ('Legacy',false) returning id");
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261212030000_flood_alert_history.sql'), 'utf8'));
+    ok(await scalar("select end_reason='unknown' and deactivated_at is null from public.flood_alert_history where alert_id=$1",[legacy]), 'no guessed reason or timestamp for old alerts');
+    await db.exec("update public.flood_alerts set is_active=false where is_active is true and expires_at<=now()");
+    ok(await scalar("select end_reason='expired' and deactivated_at>=expires_at from public.flood_alert_history where alert_id=$1",[timedAlert]), 'expiry job records actual deactivation time');
+    await as('authenticated',ids.staff);
+    await db.query("update public.flood_alerts set is_active=false where id=$1",[manual]);
+    await db.query("update public.flood_alerts set is_active=false, message='Edited' where id=$1",[manual]);
+    ok(await scalar("select count(*)=1 and bool_and(end_reason='manual' and deactivated_at is not null and message='Keep this') from public.flood_alert_history where alert_id=$1",[manual]), 'official sees original snapshot once for manual deactivation');
+    await denied("update public.flood_alert_history set title='Edit'", [], 'staff cannot rewrite history');
+    await denied("delete from public.flood_alert_history", [], 'staff cannot remove alert history');
+    await as('authenticated',ids.resident);
+    ok(!await scalar('select exists(select 1 from public.flood_alert_history)'), 'resident cannot read alert history');
+    await as('postgres');
+    const boundaryId = await scalar('select gen_random_uuid()');
+    await db.query(`insert into public.flood_alert_history(alert_id,created_at,end_reason) values
+      ($1,'2026-12-11 15:59:59+00','unknown'),
+      ($1,'2026-12-11 16:00:00+00','unknown'),
+      ($1,'2026-12-13 00:00:00+08','expired')`, [boundaryId]);
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261212040000_alert_history_start_date.sql'), 'utf8'));
+    const countBoundary = () => scalar('select count(*)::int from public.flood_alert_history where alert_id=$1',[boundaryId]);
+    ok(await countBoundary() === 3, 'reporting cutoff preserves old snapshots');
+    await as('authenticated', ids.staff);
+    ok(await countBoundary() === 2 && await scalar("select min(created_at)=timestamptz '2026-12-12 00:00:00+08' from public.flood_alert_history where alert_id=$1",[boundaryId]), 'official sees midnight Manila and later dates only');
+    await as('authenticated', ids.resident);
+    ok(await countBoundary() === 0, 'cutoff does not grant residents history access');
+    await as('postgres');
+    await db.query(`insert into public.flood_alert_history(alert_id,created_at,end_reason) values
+      ($1,'2026-12-12 09:29:59+00','manual'),
+      ($1,'2026-12-12 09:30:00+00','expired')`, [boundaryId]);
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261212050000_alert_history_start_1730_pht.sql'), 'utf8'));
+    ok(await countBoundary() === 5, '5:30 PM cutoff preserves all snapshots');
+    await as('authenticated',ids.staff);
+    ok(await countBoundary() === 2 && await scalar("select min(created_at)=timestamptz '2026-12-12 17:30:00+08' from public.flood_alert_history where alert_id=$1",[boundaryId]), 'includes 5:30 PM PHT and later but not 5:29:59 PM');
+    await as('authenticated',ids.resident);
+    ok(await countBoundary() === 0, 'residents still cannot read history');
+    // Phase 4.1: isolated object metadata and real policies, never remote files.
+    await as('postgres');
+    const sqlFile = name => db.exec(fs.readFileSync(path.join(root,'supabase',name),'utf8'));
+    await sqlFile('migrations/20260920020000_remove_permissive_storage_demo_policies.sql');
+    await sqlFile('migrations/20261011020000_add_original_report_images.sql');
+    await db.exec('alter table storage.objects enable row level security; grant select on storage.objects to anon');
+    await sqlFile('rollout/image-privacy/prepare.sql');
+    const reportBucket = 'flood-reports', avatarBucket = 'profile-images';
+    const photo = file => ids.resident + '/' + file + '.jpg';
+    const original = photo('original'), annotated = photo('annotated'), orphan = photo('retry');
+    const link = name => 'https://example.invalid/storage/v1/object/public/flood-reports/' + name;
+    const canRead = name => scalar('select exists(select 1 from storage.objects where name=$1)',[name]);
+    const upload = (bucket,name) => db.query('insert into storage.objects(id,bucket_id,name) values(gen_random_uuid(),$1,$2)',[bucket,name]);
+    await as('authenticated',ids.resident);
+    for (const file of [original,annotated,orphan]) await upload(reportBucket,file);
+    await upload(avatarBucket,photo('avatar'));
+    ok(await canRead(photo('avatar')), 'owner reads own profile');
+    ok((await db.query("update storage.objects set name=name where name=$1 returning id",[photo('avatar')])).rows.length===1,'owner replaces own profile');
+    const photoReport = await scalar("insert into public.flood_reports(user_id,status,severity,latitude,longitude,flood_level,image_url,original_image_url) values($1,'PENDING',1,14.5,121.1,'LOW',$2,$3) returning id",[ids.resident,link(annotated),link(original)]);
+    ok(await canRead(original) && await canRead(annotated),'owner reads pending pair');
+    await db.query("delete from storage.objects where bucket_id=$1",[reportBucket]);
+    ok(!await canRead(orphan) && await canRead(original) && await canRead(annotated),'retry cleanup only removes orphan');
+    ok((await db.query("update storage.objects set name=name where name=$1 returning id",[annotated])).rows.length===0,'no evidence overwrite');
+    await as('anon');
+    ok(!await canRead(original) && !await canRead(photo('avatar')),'no anonymous listing');
+    await as('authenticated',ids.other);
+    ok(!await canRead(photo('avatar')) && !await canRead(original) && !await canRead(annotated),'other resident cannot view pending report or avatar');
+    await denied("insert into storage.objects(id,bucket_id,name) values(gen_random_uuid(),$1,$2)",[reportBucket,orphan],'cross-owner upload denied');
+    await as('authenticated',ids.staff);
+    ok(await canRead(annotated) && await canRead(original) && !await canRead(photo('avatar')), 'official can moderate pending photos but not private avatars');
+    await as('postgres');
+    await db.query("update public.flood_reports set status='VERIFIED' where id=$1",[photoReport]);
+    await as('authenticated',ids.other);
+    ok(await canRead(original) && !await canRead(annotated),'verified map preview only');
+    await as('postgres');
+    await db.query("update public.flood_reports set original_image_url=null where id=$1",[photoReport]);
+    await as('authenticated',ids.other);
+    ok(await canRead(annotated),'legacy single-image verified fallback');
+    await as('postgres');
+    await db.query('update public.flood_reports set archived_at=now() where id=$1',[photoReport]);
+    await as('authenticated',ids.other);
+    ok(!await canRead(annotated),'archive hides map evidence');
+    await as('authenticated',ids.staff);
+    ok(await canRead(annotated),'official retains archive review');
+    await as('postgres');
+    await sqlFile('rollout/image-privacy/rollback.sql');
+    await sqlFile('rollout/image-privacy/prepare.sql');
+    ok(true,'storage policies can roll back and reapply');
     console.log(`\n${count} database checks passed. No live database contacted.`);
   } finally { await db.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
