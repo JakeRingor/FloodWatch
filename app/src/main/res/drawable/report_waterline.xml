@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="138dp" android:height="110dp"
+    android:viewportWidth="138" android:viewportHeight="110">
+    <!-- Hills, a water gauge and ripples on the right of the banner. -->
+    <clip-path android:pathData="M0,110Q26,92 38,38V0H138V84Q138,110 112,110Z" />
+    <path android:fillColor="#33D8F5FF" android:pathData="M61,41a25,25 0,1 1,50 0a25,25 0,1 1,-50 0" />
+    <path android:fillColor="#B5EFF2" android:fillAlpha=".68" android:pathData="M13,46h10q4,-7 10,-3q9,-15 20,0h8q4,0 4,4H13ZM102,32h9q7,-11 15,-2h12v3h-36Z" />
+    <path android:fillColor="@color/home_dash_far" android:pathData="M12,89Q39,43 60,55L93,71L138,44V104H12Z" />
+    <path android:fillColor="@color/home_dash_bank" android:pathData="M2,95Q21,61 62,67Q80,73 105,59Q125,46 138,52V110H2Z" />
+    <path android:fillColor="@color/home_dash_water" android:pathData="M0,92Q18,66 62,76T138,68V110H0Z" />
+    <path android:fillColor="#103653" android:pathData="M76,91V21Q76,16 81,16H93Q98,16 98,21V91Z" />
+    <path android:fillColor="#F2FFFC" android:pathData="M78,91V21Q78,18 81,18H93Q96,18 96,21V91Z" />
+    <path android:fillColor="#FFB145" android:pathData="M78,21Q78,18 81,18H93Q96,18 96,21V34H78Z" />
+    <path android:strokeColor="#103653" android:strokeWidth="2.3" android:pathData="M78,24h10M78,31h6M78,38h10M78,45h6M78,52h10M78,59h6M78,66h10M78,73h6M78,80h10" />
+    <path android:fillColor="@color/home_dash_shine" android:pathData="M10,95Q34,78 66,84T112,81Q125,77 138,77V110H10Z" />
+    <path android:fillColor="@color/home_dash_bank" android:pathData="M0,110Q20,84 60,91T112,90Q129,84 138,85V110Z" />
+    <path android:fillColor="@color/home_dash_near" android:pathData="M32,110Q59,94 95,101T138,97V110Z" />
+    <path android:strokeColor="#D1FFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M24,84h11M50,79h14M106,74h8M43,95h12M68,97h5M105,95h14M108,61l3,-5M113,65l6,-2M65,60l-4,-6M61,65l-7,-1" />
+</vector>

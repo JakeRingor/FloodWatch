@@ -1,0 +1,6 @@
+<resources>
+    <color name="alerts_advisory">#64E2BF</color>
+    <color name="alerts_watch">#FFD378</color>
+    <color name="alerts_warning">#FF99A2</color>
+    <color name="alerts_critical">#D3AFFE</color>
+</resources>

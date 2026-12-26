@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="134dp" android:height="112dp"
+    android:viewportWidth="134" android:viewportHeight="112">
+    <clip-path android:pathData="M0,112L0,0H134V87Q134,112 109,112Z" />
+    <path android:fillColor="#24A2E9F8" android:pathData="M23,57a43,43 0,1 0,86 0a43,43 0,1 0,-86 0" />
+    <path android:fillColor="#309AF3FF" android:pathData="M32,57a34,34 0,1 0,68 0a34,34 0,1 0,-68 0" />
+    <path android:fillColor="@color/home_dash_bank" android:pathData="M0,112Q24,74 59,84T134,67V112Z" />
+    <path android:fillColor="@color/home_dash_water" android:pathData="M0,112Q30,81 57,90Q100,101 134,78V112Z" />
+    <path android:fillColor="@color/home_dash_shine" android:pathData="M9,112Q41,89 70,98Q100,106 134,87V112Z" />
+    <path android:fillColor="@color/home_dash_near" android:pathData="M17,112Q41,95 72,104Q104,111 134,92V112Z" />
+    <group android:pivotX="65" android:pivotY="51" android:rotation="-16">
+        <path android:fillColor="#123D62" android:pathData="M43,59H57L60,80Q57,84 50,81ZM49,44Q70,44 88,30V76Q68,63 49,63Z" />
+        <path android:fillColor="#B1E9F1" android:pathData="M33,45H45V61H33Q25,53 33,45Z" />
+        <path android:fillColor="#FFBF58" android:pathData="M39,42H57V64H39Q36,64 36,60V46Q36,42 39,42Z" />
+        <path android:fillColor="#FFF4D8" android:pathData="M40,45h14v4H40Z" />
+        <path android:fillColor="#F6FDFF" android:pathData="M56,42Q72,41 88,28V75Q72,65 56,64Z" />
+        <path android:fillColor="#A8E6EF" android:pathData="M56,56L88,60V75Q72,65 56,64Z" />
+        <path android:fillColor="#103756" android:pathData="M85,30q3,-7 7,0v44q-3,6 -7,0Z" />
+        <path android:strokeColor="#FFF1B1" android:strokeLineCap="round" android:strokeWidth="3.4" android:pathData="M101,53h11M100,42l8,-6M100,64l8,6" />
+    </group>
+    <path android:strokeColor="#D6FDFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M31,29h7m-3.5,-3.5v7M108,77h6m-3,-3v6M34,93h7M72,94h10M99,90h5" />
+</vector>

@@ -5,760 +5,393 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F0F4F8"
     tools:context="com.example.floodwatch.ui.HomeFragment">
 
-    <!-- Top App Bar -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        app:elevation="2dp">
-
+        android:background="@color/home_dash_bg"
+        app:elevation="0dp">
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:background="#FFFFFF"
-            android:theme="@style/ThemeOverlay.AppCompat.Light">
-
-            <RelativeLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical">
-
-                <LinearLayout
-                    android:id="@+id/logoSection"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:layout_centerVertical="true"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <ImageView
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        app:srcCompat="@drawable/fragment_home_logo"
-                        android:scaleType="fitCenter"
-                        android:layout_marginEnd="8dp"
-                        android:contentDescription="@string/app_logo" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/app_name"
-                        android:textColor="#2563EB"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </RelativeLayout>
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
+            app:contentInsetStart="16dp"
+            app:contentInsetEnd="16dp">
+            <LinearLayout
+                android:id="@+id/logoSection"
+                style="@style/HomeDashRow">
+                <ImageView
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="9dp"
+                    android:contentDescription="@string/app_logo"
+                    android:src="@drawable/fragment_home_logo" />
+                <TextView style="@style/HomeDashText.Heading"
+                    android:layout_width="0dp" android:layout_weight="1"
+                    android:text="@string/app_name"
+                    android:textSize="21sp"
+                    android:letterSpacing="-0.025" />
+                <ImageButton android:id="@+id/refreshHome"
+                    android:layout_width="48dp" android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/home_refresh"
+                    android:src="@drawable/fw_refresh" app:tint="@color/home_dash_accent" />
+            </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
+        <LinearLayout android:id="@+id/homeNotice" style="@style/HomeDashRow"
+            android:background="@color/home_dash_card" android:paddingHorizontal="16dp"
+            android:visibility="gone" tools:visibility="visible">
+            <TextView android:id="@+id/homeNoticeText" style="@style/HomeDashText.Caption"
+                android:layout_width="0dp" android:layout_weight="1" android:paddingVertical="8dp"
+                android:accessibilityLiveRegion="polite" android:textColor="@color/alerts_watch"
+                tools:text="@string/home_offline" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/homeRetry"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/retry"
+                android:textColor="@color/home_dash_accent" android:textAllCaps="false" />
+        </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
-    <!-- ══ Scrollable Content ══ -->
-    <androidx.core.widget.NestedScrollView
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/homeSwipe"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior"
-        android:clipToPadding="false">
-
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="24dp">
 
-            <!-- ── Current Status ── -->
-            <TextView
-                android:id="@+id/textViewStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/fragment_home_text_1"
-                android:textColor="#5A7A99"
-                android:textSize="12sp"
-                android:layout_marginBottom="6dp" />
-
-            <!-- ── Weather Section ── -->
-            <RelativeLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp">
-
-                <!-- LEFT: Heavy Rain + temp + humidity -->
-                <!-- FIX: added layout_toStartOf so it doesn't overlap badges -->
-                <LinearLayout
-                    android:id="@+id/weatherLeft"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:layout_alignParentStart="true">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="4dp">
-
-                        <TextView
-                            android:id="@+id/textViewCondition"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fragment_home_text_2"
-                            android:textColor="#0052FF"
-                            android:textSize="32sp"
-                            android:textStyle="bold" />
-
-                        <ImageView
-                            android:id="@+id/imageViewWeatherIcon"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp"
-                            android:src="@drawable/ic_rain"
-                            android:layout_marginStart="8dp"
-                            android:contentDescription="@string/fragment_home_content_description_3" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/textViewTemp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fragment_home_text_4"
-                        android:textColor="#0F2040"
-                        android:textSize="38sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="2dp" />
-
-                    <TextView
-                        android:id="@+id/textViewHumidity"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fragment_home_text_5"
-                        android:textColor="#5A7A99"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-            </RelativeLayout>
-
-            <!-- ── Map Card ── -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="270dp"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="6dp"
-                android:layout_marginBottom="14dp">
-
-                <com.example.floodwatch.ui.MapTouchRelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="#0F2040">
-
-                    <com.google.android.gms.maps.MapView
-                        android:id="@+id/mapView"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        app:mapType="normal"
-                        app:uiCompass="true"
-                        app:uiZoomControls="false"
-                        app:uiZoomGestures="true" />
-
-                    <TextView
-                        android:id="@+id/textViewElevation"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentStart="true"
-                        android:layout_alignParentTop="true"
-                        android:layout_margin="10dp"
-                        android:background="#EFFFFFFF"
-                        android:elevation="4dp"
-                        android:paddingStart="10dp"
-                        android:paddingTop="7dp"
-                        android:paddingEnd="10dp"
-                        android:paddingBottom="7dp"
-                        android:text="@string/fragment_home_text_6"
-                        android:textColor="#1E3A5F"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <ImageButton
-                        android:id="@+id/buttonMyLocation"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_alignParentEnd="true"
-                        android:layout_alignParentBottom="true"
-                        android:layout_marginEnd="12dp"
-                        android:layout_marginBottom="88dp"
-                        android:background="@drawable/bg_map_button"
-                        android:contentDescription="@string/fragment_home_content_description_7"
-                        android:elevation="6dp"
-                        android:padding="10dp"
-                        android:src="@drawable/ic_my_location"
-                        app:tint="#1E3A5F" />
-
-                    <!-- Live Sensor Overlay -->
-
-                    <!-- Zoom Controls -->
-                    <LinearLayout
-                        android:layout_width="32dp"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentEnd="true"
-                        android:layout_alignParentTop="true"
-                        android:layout_margin="10dp"
-                        android:background="#FFFFFF">
-
-                        <TextView
-                            android:id="@+id/buttonZoomIn"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:text="@string/fragment_home_text_8"
-                            android:textColor="#1E3A5F"
-                            android:textSize="18sp"
-                            android:gravity="center"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:clickable="true"
-                            android:focusable="true" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:background="#D1DCE8" />
-
-                        <TextView
-                            android:id="@+id/buttonZoomOut"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:text="@string/fragment_home_text_9"
-                            android:textColor="#1E3A5F"
-                            android:textSize="18sp"
-                            android:gravity="center"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:clickable="true"
-                            android:focusable="true" />
-                    </LinearLayout>
-
-                    <!-- Bottom bar + Layer Buttons -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentBottom="true"
-                        android:background="#CC0D1B2E"
-                        android:padding="8dp">
-
-                        <!-- Title row + Last Updated -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:layout_marginBottom="6dp">
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/fragment_home_text_10"
-                                android:textColor="#93AEC8"
-                                android:textSize="12sp"
-                                android:letterSpacing="0.08" />
-
-                            <TextView
-                                android:id="@+id/textLastUpdated"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_11"
-                                android:textColor="#93AEC8"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-
-                        <!-- Layer Toggle Buttons -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/buttonRainLayer"
-                                style="@style/Widget.MaterialComponents.Button.TextButton"
-                                android:layout_width="0dp"
-                                android:layout_height="32dp"
-                                android:layout_weight="1"
-                                android:layout_marginEnd="4dp"
-                                android:text="@string/fragment_home_text_12"
-                                android:textColor="#FFFFFF"
-                                android:textSize="12sp"
-                                app:backgroundTint="#2563EB"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/buttonTempLayer"
-                                style="@style/Widget.MaterialComponents.Button.TextButton"
-                                android:layout_width="0dp"
-                                android:layout_height="32dp"
-                                android:layout_weight="1"
-                                android:layout_marginEnd="4dp"
-                                android:text="@string/fragment_home_text_13"
-                                android:textColor="#FFFFFF"
-                                android:textSize="12sp"
-                                app:backgroundTint="#EF4444"
-                                app:cornerRadius="8dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/buttonCloudLayer"
-                                style="@style/Widget.MaterialComponents.Button.TextButton"
-                                android:layout_width="0dp"
-                                android:layout_height="32dp"
-                                android:layout_weight="1"
-                                android:text="@string/fragment_home_text_14"
-                                android:textColor="#FFFFFF"
-                                android:textSize="12sp"
-                                app:backgroundTint="#6B7280"
-                                app:cornerRadius="8dp" />
-
-                        </LinearLayout>
-
-                    </LinearLayout>
-
-                </com.example.floodwatch.ui.MapTouchRelativeLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- ── Alert Card ── -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="3dp"
-                app:cardBackgroundColor="#FFF5F5"
-                android:layout_marginBottom="12dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <RelativeLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp">
-
-                        <ImageView
-                            android:id="@+id/iconAlert"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_alignParentStart="true"
-                            android:layout_marginStart="-1dp"
-                            android:contentDescription="@string/fragment_home_content_description_15"
-                            android:src="@drawable/ic_warning" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fragment_home_text_16"
-                            android:textColor="#EF4444"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:paddingStart="7dp"
-                            android:paddingEnd="7dp"
-                            android:paddingTop="3dp"
-                            android:paddingBottom="3dp"
-                            android:layout_alignParentEnd="true"
-                            android:layout_centerVertical="true" />
-                    </RelativeLayout>
-
-                    <TextView
-                        android:id="@+id/textViewAlertTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fragment_home_text_17"
-                        android:textColor="#0F2040"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="6dp" />
-
-                    <TextView
-                        android:id="@+id/textViewAlertDesc"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fragment_home_text_18"
-                        android:textColor="#5A7A99"
-                        android:textSize="12sp"
-                        android:lineSpacingMultiplier="1.4"
-                        android:layout_marginBottom="10dp" />
-
-                    <RelativeLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
-
-                        <TextView
-                            android:id="@+id/textViewAlertUpdated"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fragment_home_text_19"
-                            android:textColor="#93AEC8"
-                            android:textSize="11sp"
-                            android:layout_alignParentStart="true"
-                            android:layout_centerVertical="true" />
-
-                        <TextView
-                            android:id="@+id/textViewAlertDetails"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fragment_home_text_20"
-                            android:textColor="#2563EB"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:layout_alignParentEnd="true"
-                            android:layout_centerVertical="true"
-                            android:clickable="true"
-                            android:focusable="true" />
-                    </RelativeLayout>
-
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- ── Basement Risk Card ── -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="3dp"
-                app:cardBackgroundColor="#FFFFFF"
-                android:layout_marginBottom="16dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="14dp">
-
-                        <FrameLayout
-                            android:layout_width="42dp"
-                            android:layout_height="42dp"
-                            android:background="@drawable/circle_blue_bg"
-                            android:layout_marginEnd="12dp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_21"
-                                android:textColor="#93AEC8"
-                                android:textSize="12sp"
-                                android:letterSpacing="0.05" />
-
-                            <TextView
-                                android:id="@+id/textViewRiskLevel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_22"
-                                android:textColor="#0F2040"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <RelativeLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:id="@+id/textViewRiskArea"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fragment_home_text_23"
-                            android:textColor="#1E3A5F"
-                            android:textSize="13sp"
-                            android:layout_alignParentStart="true"
-                            android:layout_centerVertical="true" />
-
-                        <TextView
-                            android:id="@+id/textViewStreetStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fragment_home_text_24"
-                            android:textColor="#22C55E"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:layout_alignParentEnd="true"
-                            android:layout_centerVertical="true" />
-                    </RelativeLayout>
-
-                    <ProgressBar
-                        android:id="@+id/progressBarRisk"
-                        android:layout_width="match_parent"
-                        android:layout_height="6dp"
-                        style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                        android:progress="0"
-                        android:progressTint="#2563EB"
-                        android:progressBackgroundTint="#E2E8F0"
-                        android:layout_marginBottom="6dp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fragment_home_text_25"
-                        android:textColor="#93AEC8"
-                        android:textSize="11sp"
-                        android:layout_marginBottom="14dp" />
-
-                    <!-- Underline set in Kotlin: textViewRiskDetails.paintFlags =
-                         textViewRiskDetails.paintFlags or Paint.UNDERLINE_TEXT_FLAG -->
-                    <TextView
-                        android:id="@+id/textViewRiskDetails"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fragment_home_text_26"
-                        android:textColor="#2563EB"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:clickable="true"
-                        android:focusable="true" />
-
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
+            <ViewStub android:id="@+id/introPanel"
+                android:layout="@layout/resident_intro" style="@style/HomeDashPanel"
+                android:layout_marginTop="0dp" android:layout_marginBottom="14dp" />
+            <!-- Weather and service area -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:layout_marginBottom="8dp">
-
-                <!-- Row 1 -->
-                <LinearLayout
+                android:background="@drawable/home_dash_hero"
+                style="@style/ResidentOutline">
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <!-- Card 1: Rainfall -->
-                    <!-- Card 1: Rainfall -->
-                    <androidx.cardview.widget.CardView
-                        android:layout_width="0dp"
-                        android:layout_height="160dp"
-                        android:layout_weight="1"
-                        android:layout_margin="6dp"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:cardBackgroundColor="#EDEEF2">
-
+                    android:minHeight="144dp">
+                    <ImageView
+                        android:layout_width="222dp"
+                        android:layout_height="144dp"
+                        android:layout_gravity="bottom|end"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/home_dash_river" />
+                    <LinearLayout
+                        style="@style/HomeDashRow"
+                        android:gravity="top"
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="16dp">
                         <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:orientation="vertical"
-                            android:padding="18dp">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_27"
-                                android:textColor="#6B7280"
-                                android:textSize="11sp"
-                                android:letterSpacing="0.08"
-                                android:minLines="2"
-                                android:lineSpacingMultiplier="1.3"
-                                android:layout_marginBottom="12dp" />
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:baselineAligned="false">
-
-                                <TextView
-                                    android:id="@+id/textViewRainfall"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/fragment_home_text_28"
-                                    android:textColor="#2563EB"
-                                    android:textSize="48sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/fragment_home_text_29"
-                                    android:textColor="#374151"
-                                    android:textSize="16sp"
-                                    android:layout_gravity="bottom"
-                                    android:layout_marginBottom="8dp" />
-                            </LinearLayout>
-
+                            android:id="@+id/weatherLeft"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+                            <TextView android:id="@+id/textViewStatus"
+                                    style="@style/HomeDashText.Weather"
+                                    android:text="@string/fragment_home_text_1"
+                                    android:gravity="start"
+                                    tools:text="Monitoring • Sta. Ana, Taytay"
+                                app:drawableStartCompat="@drawable/home_dash_pin"
+                                android:drawablePadding="8dp" />
+                            <TextView android:id="@+id/textViewTemp"
+                                android:layout_marginTop="8dp"
+                                style="@style/HomeDashText.Weather"
+                                android:text="@string/fragment_home_text_4"
+                                android:textSize="48sp"
+                                android:letterSpacing="-0.045"
+                                android:textStyle="bold"
+                                tools:text="28°C" />
+                            <TextView android:id="@+id/textViewCondition"
+                                style="@style/HomeDashText.Weather"
+                                android:text="@string/fragment_home_text_2"
+                                android:textSize="16sp"
+                                android:gravity="start"
+                                tools:text="Clouds" />
                         </LinearLayout>
-                    </androidx.cardview.widget.CardView>
+                        <ImageView
+                            android:id="@+id/imageViewWeatherIcon"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:contentDescription="@string/fragment_home_content_description_3"
+                            tools:src="@drawable/ic_cloud" />
+                    </LinearLayout>
+                </FrameLayout>
 
-                    <!-- Card 2: Wind Speed -->
-                    <androidx.cardview.widget.CardView
+                <LinearLayout
+                    style="@style/HomeDashRow"
+                    android:background="@drawable/home_dash_band"
+                    android:baselineAligned="false"
+                    android:paddingVertical="12dp">
+                    <LinearLayout
                         android:layout_width="0dp"
-                        android:layout_height="160dp"
                         android:layout_weight="1"
-                        android:layout_margin="6dp"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:cardBackgroundColor="#EDEEF2">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:orientation="vertical"
-                            android:padding="18dp">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_30"
-                                android:textColor="#6B7280"
-                                android:textSize="11sp"
-                                android:letterSpacing="0.08"
-                                android:minLines="2"
-                                android:lineSpacingMultiplier="1.3"
-                                android:layout_marginBottom="12dp" />
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:baselineAligned="false">
-
-                                <TextView
-                                    android:id="@+id/textViewWindSpeed"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/fragment_home_text_31"
-                                    android:textColor="#111827"
-                                    android:textSize="48sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/fragment_home_text_32"
-                                    android:textColor="#374151"
-                                    android:textSize="16sp"
-                                    android:layout_gravity="bottom"
-                                    android:layout_marginBottom="8dp" />
-                            </LinearLayout>
-
+                        android:layout_height="wrap_content"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginBottom="4dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/home_dash_rain" />
+                        <LinearLayout style="@style/HomeDashRow" android:gravity="center_horizontal">
+                            <TextView android:id="@+id/textViewRainfall"
+                                style="@style/HomeDashText.Weather"
+                                android:text="@string/fragment_home_text_28" />
+                            <TextView style="@style/HomeDashText.Measure"
+                                android:text="@string/fragment_home_text_29" />
                         </LinearLayout>
-                    </androidx.cardview.widget.CardView>
-
+                        <TextView style="@style/HomeDashText.Measure"
+                            android:text="@string/home_dash_rainfall"
+                            android:layout_marginStart="0dp" />
+                    </LinearLayout>
+                    <View android:layout_width="1dp" android:layout_height="32dp" android:background="#38FFFFFF" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginBottom="4dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/home_dash_wind" />
+                        <LinearLayout style="@style/HomeDashRow" android:gravity="center_horizontal">
+                            <TextView android:id="@+id/textViewWindSpeed"
+                                style="@style/HomeDashText.Weather"
+                                android:text="@string/fragment_home_text_31" />
+                            <TextView style="@style/HomeDashText.Measure"
+                                android:text="@string/fragment_home_text_32" />
+                        </LinearLayout>
+                        <TextView style="@style/HomeDashText.Measure"
+                            android:text="@string/home_dash_wind"
+                            android:layout_marginStart="0dp" />
+                    </LinearLayout>
+                    <View android:layout_width="1dp" android:layout_height="32dp" android:background="#38FFFFFF" />
+                    <TextView android:id="@+id/textViewHumidity"
+                        style="@style/HomeDashText.Weather"
+                        android:layout_width="0dp" android:layout_weight="1.22"
+                        android:drawablePadding="4dp" app:drawableTopCompat="@drawable/home_dash_drop"
+                        android:text="@string/fragment_home_text_5"
+                        android:paddingHorizontal="2dp" tools:text="81% Humidity" />
                 </LinearLayout>
+            </LinearLayout>
 
-                <!-- Row 2 -->
-                <LinearLayout
+            <!-- Alert message and evacuation status -->
+            <LinearLayout style="@style/HomeDashPanel">
+                <LinearLayout style="@style/HomeDashRow" android:minHeight="48dp">
+                    <ImageView android:contentDescription="@null" android:id="@+id/iconAlert"
+                        style="@style/HomeDashIcon"
+                        android:src="@drawable/home_dash_bell" />
+                    <TextView style="@style/HomeDashText.Heading"
+                        android:text="@string/home_dash_alerts"
+                        android:layout_width="0dp"
+                        android:layout_weight="1" />
+                    <TextView android:id="@+id/textViewActiveAlerts"
+                        style="@style/HomeDashText"
+                        android:text="@string/fragment_home_text_23"
+                        android:background="@drawable/home_dash_badge"
+                        android:layout_marginStart="8dp"
+                        android:minWidth="30dp"
+                        android:gravity="center"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="4dp"
+                        android:textStyle="bold"
+                        android:textColor="@color/home_dash_accent" />
+                    <TextView android:id="@+id/textViewAlertDetails"
+                        android:layout_marginStart="8dp"
+                        android:visibility="gone"
+                        tools:visibility="visible"
+                        style="@style/HomeDashText.Details"
+                        android:text="@string/fragment_home_text_20" />
+                </LinearLayout>
+                <TextView android:id="@+id/textViewAlertTitle"
+                    style="@style/HomeDashText"
+                    android:text="@string/fragment_home_text_2"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    tools:text="No active alerts" />
+                <TextView android:id="@+id/textViewAlertDesc"
+                    style="@style/HomeDashText.Caption"
+                    android:layout_marginTop="4dp"
+                    android:textSize="14sp"
+                    android:lineSpacingExtra="2dp"
+                    tools:text="@string/no_barangay_alerts" />
+                <TextView android:id="@+id/textViewAlertUpdated"
+                    style="@style/HomeDashText.Caption"
+                    tools:text="Updated just now"
+                    android:minHeight="0dp"
+                    android:textSize="12sp" />
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginVertical="12dp" android:background="@color/home_dash_border" />
+                <LinearLayout style="@style/HomeDashRow">
+                    <TextView style="@style/HomeDashText.Caption"
+                        android:text="@string/home_dash_evac"
+                        android:layout_width="0dp"
+                        android:layout_weight="1" />
+                    <TextView android:id="@+id/textViewEvacStatus"
+                        style="@style/HomeDashText"
+                        android:maxWidth="116dp"
+                        android:gravity="end"
+                        android:text="@string/fragment_home_text_37"
+                        android:textStyle="bold"
+                        tools:text="NORMAL" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Local risk from verified reports -->
+            <LinearLayout style="@style/HomeDashPanel">
+                <LinearLayout style="@style/HomeDashRow" android:minHeight="48dp">
+                    <TextView app:drawableStartCompat="@drawable/home_dash_risk" android:drawablePadding="8dp"
+                        android:gravity="center_vertical" style="@style/HomeDashText.Heading"
+                        android:text="@string/home_dash_risk"
+                        android:layout_width="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView android:id="@+id/textViewRiskDetails"
+                        style="@style/HomeDashText.Details"
+                        android:text="@string/fragment_home_text_20" />
+                </LinearLayout>
+                <LinearLayout style="@style/HomeDashRow">
+                    <TextView android:id="@+id/textViewRiskLevel"
+                        style="@style/HomeDashText.Heading"
+                        android:text="@string/fragment_home_text_22"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        tools:text="Low Threat" />
+                    <TextView android:id="@+id/textViewStreetStatus"
+                        style="@style/HomeDashText"
+                        android:maxWidth="115dp"
+                        android:gravity="end"
+                        android:text="@string/fragment_home_text_24"
+                        android:textStyle="bold"
+                        android:textSize="13sp"
+                        tools:text="Level 1/4" />
+                </LinearLayout>
+                <ProgressBar
+                    android:id="@+id/progressBarRisk"
+                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_height="8dp"
+                    android:layout_marginVertical="10dp"
+                    android:progress="0"
+                    android:progressBackgroundTint="@color/home_dash_border"
+                    android:progressTint="@color/home_dash_accent"
+                    tools:progress="25" />
+                <TextView android:id="@+id/textViewRiskArea"
+                    style="@style/HomeDashText.Caption"
+                    android:text="@string/fragment_home_text_23"
+                    tools:text="Sta. Ana, Taytay" />
+                <TextView android:id="@+id/textRiskTime" style="@style/HomeDashText.Caption"
+                    android:layout_marginTop="4dp" android:visibility="gone"
+                    tools:visibility="visible" tools:text="Reported: Dec 14, 2026 • 3:15 PM PHT" />
+                <TextView android:id="@+id/textRiskNote" style="@style/HomeDashText.Caption"
+                    android:layout_marginTop="8dp" android:visibility="gone" android:text="@string/risk_note" />
+            </LinearLayout>
 
-                    <!-- Card 3: Active Alerts -->
-                    <androidx.cardview.widget.CardView
+            <!-- Keep map touch handling and controls independent of page scrolling. -->
+            <LinearLayout style="@style/HomeDashPanel">
+                <LinearLayout style="@style/HomeDashRow" android:minHeight="48dp">
+                    <TextView app:drawableStartCompat="@drawable/home_dash_map" android:drawablePadding="8dp"
+                        android:gravity="center_vertical" style="@style/HomeDashText.Heading"
+                        android:text="@string/fragment_home_text_10"
                         android:layout_width="0dp"
-                        android:layout_height="160dp"
-                        android:layout_weight="1"
-                        android:layout_margin="6dp"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:cardBackgroundColor="#EDEEF2">
+                        android:layout_weight="1" />
 
-                        <LinearLayout
+
+                    <TextView android:id="@+id/textLastUpdated"
+                        style="@style/HomeDashText.Caption"
+                        android:maxWidth="138dp"
+                        android:gravity="end"
+                        android:text="@string/fragment_home_text_11"
+                        android:textSize="12sp" />
+                </LinearLayout>
+                <androidx.cardview.widget.CardView
+                    android:layout_width="match_parent"
+                    android:layout_height="284dp"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
+                    <com.example.floodwatch.ui.MapTouchRelativeLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent">
+                        <com.google.android.gms.maps.MapView
+                            android:id="@+id/mapView"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:orientation="vertical"
-                            android:padding="18dp">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_33"
-                                android:textColor="#6B7280"
-                                android:textSize="11sp"
-                                android:letterSpacing="0.08"
-                                android:minLines="2"
-                                android:lineSpacingMultiplier="1.3"
-                                android:layout_marginBottom="12dp" />
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:id="@+id/textViewActiveAlerts"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/fragment_home_text_34"
-                                    android:textColor="#EF4444"
-                                    android:textSize="48sp"
-                                    android:textStyle="bold" />
-
-                                <ImageView
-                                    android:layout_width="26dp"
-                                    android:layout_height="26dp"
-                                    android:src="@drawable/ic_warning"
-                                    app:tint="#EF4444"
-                                    android:layout_marginStart="8dp"
-                                    android:contentDescription="@string/fragment_home_content_description_35" />
-                            </LinearLayout>
-
-                        </LinearLayout>
-                    </androidx.cardview.widget.CardView>
-
-                    <!-- Card 4: Evac Status -->
-                    <androidx.cardview.widget.CardView
-                        android:layout_width="0dp"
-                        android:layout_height="160dp"
-                        android:layout_weight="1"
-                        android:layout_margin="6dp"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:cardBackgroundColor="#EDEEF2">
-
+                            app:mapType="normal"
+                            app:uiCompass="true"
+                            app:uiZoomControls="false"
+                            app:uiZoomGestures="true" />
                         <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:orientation="vertical"
-                            android:padding="18dp">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_36"
-                                android:textColor="#6B7280"
-                                android:textSize="11sp"
-                                android:letterSpacing="0.08"
-                                android:minLines="2"
-                                android:lineSpacingMultiplier="1.3"
-                                android:layout_marginBottom="12dp" />
-
-                            <TextView
-                                android:id="@+id/textViewEvacStatus"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/fragment_home_text_37"
-                                android:textColor="#0EA5E9"
-                                android:textSize="24sp"
-                                android:textStyle="bold" />
-
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:layout_marginEnd="10dp"
+                            android:orientation="vertical">
+                            <TextView android:id="@+id/buttonZoomIn"
+                                style="@style/HomeDashText.Zoom"
+                                android:text="@string/fragment_home_text_8"
+                                android:contentDescription="@string/home_dash_zoom_in" />
+                            <TextView android:id="@+id/buttonZoomOut"
+                                style="@style/HomeDashText.Zoom"
+                                android:text="@string/fragment_home_text_9"
+                                android:layout_marginTop="4dp"
+                                android:contentDescription="@string/home_dash_zoom_out" />
+                            <ImageButton
+                                android:id="@+id/buttonMyLocation"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="10dp"
+                                android:padding="12dp"
+                                android:background="@drawable/bg_map_button"
+                                android:contentDescription="@string/fragment_home_content_description_7"
+                                android:src="@drawable/ic_my_location"
+                                app:tint="#153350" />
                         </LinearLayout>
-                    </androidx.cardview.widget.CardView>
+                    </com.example.floodwatch.ui.MapTouchRelativeLayout>
+                </androidx.cardview.widget.CardView>
+                <TextView android:id="@+id/textViewElevation"
+                    style="@style/HomeDashText.Caption"
+                    android:text="@string/fragment_home_text_6"
+                    android:layout_marginVertical="10dp" />
+                <LinearLayout style="@style/HomeDashRow">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonRainLayer"
+                        style="@style/HomeDashLayer"
+                        android:text="@string/home_dash_rain" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonTempLayer"
+                        style="@style/HomeDashLayer"
+                        android:layout_marginHorizontal="6dp"
+                        android:text="@string/home_dash_temp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonCloudLayer"
+                        style="@style/HomeDashLayer"
+                        android:text="@string/home_dash_cloud" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
-
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

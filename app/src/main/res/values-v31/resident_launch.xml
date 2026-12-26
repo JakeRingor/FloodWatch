@@ -1,0 +1,6 @@
+<resources>
+    <style name="ResidentLaunch" parent="Theme.FloodWatch">
+        <item name="android:windowSplashScreenBackground">@color/home_dash_sky</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/floodwatch_launcher</item>
+    </style>
+</resources>

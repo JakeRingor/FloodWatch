@@ -1,0 +1,29 @@
+<resources>
+    <string name="res_password_tip" formatted="false">Use at least 12 characters, including an uppercase letter, a number and a symbol (!@#$%^&amp;*).</string>
+    <string name="res_estimate">Wheel depth is an estimate, not a measurement. Do not rely on it to decide whether to cross.</string>
+    <string name="res_camera">From a safe spot, frame a full wheel and the waterline. Never enter floodwater for a photo.</string>
+    <string name="res_wheel_missing">No wheel detected. If safe, retake the photo with the tire visible from the side. You can still report what you observed.</string>
+    <string name="res_history">Notification history</string>
+    <string name="res_help">Help &amp; FAQ</string>
+    <string name="res_guide">Getting started</string>
+    <string name="res_intro">Check updates in Home and Alerts. Tap Report to share observations from a safe location, then follow the status in My Reports.</string>
+    <string name="res_got">Got it</string>
+    <string name="res_legend">Flood risk legend</string>
+    <string name="res_levels">1 · Low — lowest reported severity, not a clearance.\n2 · Moderate — elevated reported severity.\n3 · High — serious reported flooding.\n4 · Critical — highest reported severity.\n\nMissing data does not mean an area is safe.</string>
+    <string name="res_faq">How do I submit a report?\nOpen Report, take a photo only if safe, review the location and flood details, then submit. Check My Reports for updates.\n\nHow does wheel analysis work?\nThe app estimates depth from a visible wheel and waterline. Check the estimate against what you observed.\n\nWhy is the map different from Alerts?\nHome shows recent verified reports. Alerts are separate barangay announcements.\n\nOffline?\nCheck the timestamp, reconnect and pull down on Home to refresh. A saved summary is not live information.\n\nWhere can I change my theme?\nProfile → Appearance.</string>
+    <string name="res_version">FloodWatch · Version %1$s</string>
+    <string name="res_empty">No saved notifications for this account on this device yet.</string>
+    <string name="res_history_note">Recent notifications on this device · Philippine time. Open Alerts for current advisories.</string>
+    <string name="radius_label_meters">%1$d m</string>
+    <string name="radius_input_meters">%1$d</string>
+    <plurals name="res_cached">
+        <item quantity="one">Saved snapshot · %1$s PHT: %2$d verified report in the previous 24 hours. Not live.</item>
+        <item quantity="other">Saved snapshot · %1$s PHT: %2$d verified reports in the previous 24 hours. Not live.</item>
+    </plurals>
+    <string name="res_zoom">Open full-screen photo</string>
+    <string name="res_zoom_hint">Pinch to zoom · Double-tap to reset</string>
+    <string name="res_wheels">Wheels detected: %1$d</string>
+    <string name="res_clear">Clear history</string>
+    <string name="res_radius">Choose a radius or enter a distance in meters.</string>
+    <string name="res_load">Loading reports…</string>
+</resources>

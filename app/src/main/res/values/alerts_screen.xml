@@ -1,0 +1,72 @@
+<resources>
+    <string name="alerts_heading">Flood alerts</string>
+    <string name="alerts_intro">Barangay updates and verified flood reports.</string>
+    <string name="alerts_reports_heading">Verified reports</string>
+    <string name="alerts_level_summary">Level: %1$s\n%2$s</string>
+    <string name="alerts_empty_feed">No active alerts to display</string>
+    <string name="alerts_empty_reports">No verified reports to display</string>
+
+    <color name="alerts_advisory">#006F57</color>
+    <color name="alerts_watch">#854900</color>
+    <color name="alerts_warning">#B42537</color>
+    <color name="alerts_critical">#6C29AF</color>
+
+    <style name="AlertsSectionTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:textColor">@color/home_dash_ink</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="AlertsPanel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/home_dash_panel</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="AlertsEmpty" parent="AlertsPanel">
+        <item name="android:paddingVertical">26dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:textColor">@color/home_dash_muted</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="AlertsBadge">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/home_dash_badge</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">5dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/home_dash_accent</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.035</item>
+    </style>
+
+    <style name="AlertsBody">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textColor">@color/home_dash_muted</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <style name="AlertsBody.Title">
+        <item name="android:textColor">@color/home_dash_ink</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_marginTop">9dp</item>
+        <item name="android:lineSpacingExtra">1dp</item>
+    </style>
+</resources>

@@ -1,0 +1,36 @@
+<resources>
+    <string name="fw_home">Home</string>
+    <string name="fw_account">Account</string>
+    <string name="fw_safety">Safety &amp; alerts</string>
+    <string name="fw_submitted">Submitted</string>
+    <string name="fw_verified">Verified</string>
+    <string name="fw_photo">Change profile photo</string>
+    <style name="FwNavLabel" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">11sp</item>
+    </style>
+    <style name="FwChip" parent="Widget.MaterialComponents.Chip.Filter">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:checkable">true</item>
+        <item name="android:textColor">@color/fw_chip_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="chipBackgroundColor">@color/fw_chip_bg</item>
+        <item name="chipStrokeColor">@color/fw_chip_edge</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="checkedIconVisible">false</item>
+    </style>
+    <style name="FwAction" parent="HomeDashRow">
+        <item name="android:minHeight">60dp</item>
+        <item name="android:paddingVertical">10dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+    <style name="FwTile" parent="HomeDashIcon">
+        <item name="android:layout_width">38dp</item>
+        <item name="android:layout_height">38dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:background">@drawable/fw_tile</item>
+        <item name="tint">@color/home_dash_accent</item>
+    </style>
+</resources>

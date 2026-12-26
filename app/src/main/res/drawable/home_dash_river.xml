@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="185dp" android:height="120dp" android:viewportWidth="222" android:viewportHeight="144">
+    <clip-path android:pathData="M0,144 Q34,126 52,92 L60,0 H222 V144Z" />
+    <!-- Distant ridges and homes on the river bank. -->
+    <path android:fillColor="#3DFFFFFF" android:pathData="M64,55h20q6,-9 12,-3q12,-15 23,1h12q5,0 5,3H64Z"/>
+    <path android:fillColor="@color/home_dash_far" android:pathData="M20,109Q53,96 73,75Q81,66 89,70L114,83Q134,86 156,70L200,46Q210,41 222,46V123H20Z"/>
+    <path android:fillColor="@color/home_dash_hill" android:pathData="M0,116Q49,104 76,89Q109,70 134,81Q178,95 222,54V144H0Z"/>
+    <path android:fillColor="@color/home_dash_bank" android:pathData="M0,124Q46,98 84,96T132,100Q184,88 222,69V144H0Z"/>
+    <path android:fillColor="@color/home_dash_shine" android:pathData="M107,100V88l6,-5 6,5v12ZM127,99V83l8,-7 8,7v16ZM149,95V68l4,-10 4,10V95ZM161,95V80l5,-4 7,5V95Z"/>
+    <path android:fillColor="@color/home_dash_near" android:pathData="M120,100V90l6,-4 6,4v10M136,100V90l8,-7 8,7v10M156,95V80l7,-6 7,6v15M176,95V77l9,-7 9,7v18ZM153,54l6,14h-12Z"/>
+    <path android:fillColor="@color/home_dash_window" android:pathData="M151.8,71h2.5v4h-2.5ZM141,91h2v3h-2ZM145,91h2v3h-2ZM163,82h3v4h-3ZM179,81h3v4h-3ZM186,81h3v4h-3Z"/>
+    <path android:fillColor="@color/home_dash_water" android:pathData="M0,118L110,100Q161,94 222,98V144H0Z"/>
+    <path android:fillColor="@color/home_dash_bank" android:pathData="M0,103Q77,95 130,98Q171,101 121,105Q80,108 103,112Q194,120 86,132L40,144H0Z"/>
+    <path android:fillColor="@color/home_dash_near" android:pathData="M0,122Q58,110 103,119Q131,124 73,127Q38,129 24,144H0ZM222,87Q207,78 201,90Q196,89 190,95Q121,100 162,104L202,107Q233,113 177,121Q124,132 114,144H222Z"/>
+    <path android:fillColor="@color/home_dash_shine" android:fillAlpha="0.76" android:pathData="M116,108h39l-20,1.4h-19ZM164,110h24l-7,1h-17ZM118,115h37l14,2h-33ZM145,123h14l-7,1.5h-14ZM98,134h30l-9,2H90ZM79,139h19v1H79Z"/>
+    <path android:strokeColor="#99FFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M88,43q5,0 7,4q2,-4 7,-4 M107,35q3,0 5,3q2,-3 6,-3"/>
+</vector>

@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp" android:viewportWidth="20" android:viewportHeight="20">
+    <path android:fillColor="@color/home_dash_border" android:pathData="M2,1h16v18H2Z" />
+    <path android:fillColor="@color/home_dash_accent" android:pathData="M2,15.4H18V19H2Z" />
+    <path android:strokeColor="@color/home_dash_card" android:strokeWidth="1.3" android:pathData="M2,4.6H18M2,8.2H18M2,11.8H18M2,15.4H18" />
+</vector>

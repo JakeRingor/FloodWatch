@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
 
 
 
 
 
     // Profile
-    <color name="switch_thumb">#2563EB</color>
-    <color name="switch_track">#93C5FD</color>
+    <color name="launcher_navy">#0E2037</color>
 </resources>

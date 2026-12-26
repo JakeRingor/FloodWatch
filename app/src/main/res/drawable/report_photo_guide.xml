@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp" android:height="69dp" android:viewportWidth="240" android:viewportHeight="92">
+    <path android:fillColor="@color/home_dash_soft" android:pathData="M7,74Q11,56 48,50Q68,46 77,33Q116,-9 153,27Q173,47 201,50Q225,52 233,74Z" />
+    <path android:fillColor="@color/home_dash_accent" android:fillAlpha=".14" android:pathData="M16,69Q31,57 54,65T103,61Q125,51 153,63T200,65Q217,62 228,69V74H16Z" />
+    <path android:strokeColor="@color/home_dash_accent" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M83,34v-8q0,-4 4,-4h9M144,22h9q4,0 4,4v8M83,60v8q0,4 4,4h9M144,72h9q4,0 4,-4v-8M35,74h38M167,74h38M67,81h8M162,81h9" />
+    <path android:fillColor="@color/home_dash_accent" android:pathData="M97,41Q97,36 102,36H110L114,31H126L130,36H138Q143,36 143,41V59Q143,64 138,64H102Q97,64 97,59Z" />
+    <path android:fillColor="@color/home_dash_card" android:pathData="M110,49a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M133,41h5v3h-5Z" />
+    <path android:fillColor="@color/home_dash_accent" android:pathData="M113,49a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+</vector>

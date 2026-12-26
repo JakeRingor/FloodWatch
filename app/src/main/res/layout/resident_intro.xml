@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/introPanel" style="@style/HomeDashPanel"
+    android:layout_marginTop="0dp" android:layout_marginBottom="14dp"
+    android:paddingTop="16dp">
+    <TextView style="@style/HomeDashText.Heading" android:text="@string/res_guide" />
+    <TextView style="@style/HomeDashText" android:layout_marginTop="8dp"
+        android:lineSpacingExtra="3dp" android:text="@string/res_intro" />
+    <Button android:id="@+id/dismissIntro" style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="end" android:textColor="@color/home_dash_accent" android:text="@string/res_got" />
+</LinearLayout>

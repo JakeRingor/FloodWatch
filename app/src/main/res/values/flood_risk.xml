@@ -1,0 +1,15 @@
+<resources>
+    <string name="risk_none">No Recent Verified Reports</string>
+    <string name="risk_unknown">Severity unavailable</string>
+    <string name="risk_low">Low Threat</string>
+    <string name="risk_moderate">Moderate Threat</string>
+    <string name="risk_high">High Threat</string>
+    <string name="risk_critical">Critical Threat</string>
+    <string name="risk_area">Location: %1$s</string>
+    <string name="risk_time">Reported: %1$s</string>
+    <string name="risk_level_number">Level %1$d/4</string>
+    <string name="risk_note">This is not a road clearance. Check local advisories.</string>
+    <string name="risk_method">Shows the highest reported severity among the newest verified reports at each location in the past 24 hours. Nearby reports within 25 m are grouped unless their addresses differ. Without GPS, matching addresses are used. The bar shows severity, not flood probability.</string>
+    <string name="risk_missing">Flooding is still possible without recent reports.</string>
+    <string name="risk_no_location">Location unavailable</string>
+</resources>

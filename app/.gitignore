@@ -10,6 +10,16 @@
 # Local properties (SDK path, signing configs)
 local.properties
 
+# Local Android signing material. Keep release keys outside the repository.
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pkcs12
+key.properties
+keystore.properties
+signing.properties
+
 # Android generated files
 *.iml
 *.apk
@@ -17,7 +27,6 @@ local.properties
 *.dex
 *.class
 *.jar
-*.keystore
 
 # Miscellaneous
 captures/

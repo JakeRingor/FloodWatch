@@ -1,0 +1,8 @@
+<resources>
+    <style name="ResidentOutline">
+        <item name="android:clipToOutline">true</item>
+    </style>
+    <style name="ResidentReportOutline" parent="ReportScreenRow">
+        <item name="android:clipToOutline">true</item>
+    </style>
+</resources>

@@ -2,6 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="Base.Theme.FloodWatch" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/home_dash_bg</item>
         <item name="colorPrimary">#2563EB</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#1A2E4A</item>
@@ -18,7 +19,8 @@
 
     <style name="FloodWatchBottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">#1A2E4A</item>
-        <item name="itemActiveIndicatorStyle">@style/ActiveIndicatorStyle</item>
+        <!-- fw_nav_item already marks the selected tab, as in the night theme. -->
+        <item name="itemActiveIndicatorStyle">@null</item>
 
         <item name="itemIconTint">@color/bottom_nav_colors</item>
         <item name="itemTextColor">@color/bottom_nav_colors</item>
@@ -29,39 +31,25 @@
         <item name="itemTextAppearanceInactive">@style/BottomNavTextStyle</item>
     </style>
 
-
-    <style name="ActiveIndicatorStyle" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">#2563EB</item>
-        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
-    </style>
-
     <style name="BottomNavTextStyle" parent="TextAppearance.Material3.LabelMedium">
         <item name="android:paddingTop">0dp</item>
         <item name="android:includeFontPadding">false</item>
     </style>
 
     <!-- Explicit colors keep the My Reports filters readable in both themes. -->
-    <style name="MyReportsFilterChip" parent="Widget.MaterialComponents.Chip.Filter">
-        <item name="android:textColor">@color/my_reports_filter_text</item>
-        <item name="chipBackgroundColor">@color/my_reports_filter_background</item>
-        <item name="chipStrokeColor">@color/my_reports_filter_stroke</item>
-        <item name="chipStrokeWidth">1dp</item>
-        <item name="checkedIconVisible">false</item>
-        <item name="android:minHeight">40dp</item>
-    </style>
 
     <style name="ThemeOverlay.FloodWatch.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="colorSurface">#FFFFFF</item>
-        <item name="colorSurfaceContainer">#FFFFFF</item>
-        <item name="colorSurfaceContainerHigh">#FFFFFF</item>
-        <item name="colorSurfaceContainerHighest">#FFFFFF</item>
-        <item name="colorOnSurface">#0F2040</item>
-        <item name="colorOnSurfaceVariant">#4B647A</item>
-        <item name="colorPrimary">#2563EB</item>
-        <item name="android:colorBackground">#FFFFFF</item>
-        <item name="android:colorAccent">#2563EB</item>
-        <item name="android:textColorPrimary">#0F2040</item>
-        <item name="android:textColorSecondary">#5A7A99</item>
+        <item name="colorSurface">@color/home_dash_card</item>
+        <item name="colorSurfaceContainer">@color/home_dash_card</item>
+        <item name="colorSurfaceContainerHigh">@color/home_dash_card</item>
+        <item name="colorSurfaceContainerHighest">@color/home_dash_card</item>
+        <item name="colorOnSurface">@color/home_dash_ink</item>
+        <item name="colorOnSurfaceVariant">@color/home_dash_muted</item>
+        <item name="colorPrimary">@color/home_dash_accent</item>
+        <item name="android:colorBackground">@color/home_dash_card</item>
+        <item name="android:colorAccent">@color/home_dash_accent</item>
+        <item name="android:textColorPrimary">@color/home_dash_ink</item>
+        <item name="android:textColorSecondary">@color/home_dash_muted</item>
         <item name="android:backgroundDimAmount">0.45</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay_FloodWatch_Dialog</item>
     </style>
@@ -71,4 +59,7 @@
         <item name="cornerSize">20dp</item>
     </style>
 
+    <style name="ResidentCamera" parent="Theme.FloodWatch">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 </resources>

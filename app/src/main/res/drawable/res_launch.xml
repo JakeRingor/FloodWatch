@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/home_dash_sky"/>
+    <item android:gravity="center" android:width="92dp" android:height="92dp" android:drawable="@drawable/fragment_home_logo" />
+</layer-list>

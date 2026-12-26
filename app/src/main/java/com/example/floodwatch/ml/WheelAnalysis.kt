@@ -13,8 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.File
-import java.nio.FloatBuffer
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 
 object WheelAnalysis {
     data class Result(
@@ -26,40 +28,49 @@ object WheelAnalysis {
         val submergedFraction: Float?
     )
     private val lock = Mutex()
+    // Shared only inside lock, after the preceding ONNX tensor has closed.
+    private val pixels by lazy { IntArray(512 * 512) }
+    private val values by lazy {
+        ByteBuffer.allocateDirect(3 * pixels.size * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer()
+    }
     private val environment by lazy { OrtEnvironment.getEnvironment() }
     private var session: OrtSession? = null
 
     private fun session(context: Context): OrtSession {
         session?.let { return it }
-        val model = File(context.filesDir, "wheel_detector_v1.onnx")
-        context.assets.open("wheel_detector.onnx").use { source ->
-            if (!model.exists() || model.length() != 122292660L) {
-                val temporary = File(context.filesDir, "wheel_detector.tmp")
-                temporary.outputStream().use { source.copyTo(it) }
-                check(temporary.renameTo(model)) { "Unable to prepare wheel model" }
+        // The APK stores ONNX uncompressed. Map only this asset, not the entire
+        // APK, so upgrades always use the bundled model without a second file.
+        val model = context.assets.openFd("wheel_detector.onnx").use { asset ->
+            FileInputStream(asset.fileDescriptor).channel.use { channel ->
+                channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
             }
         }
         return OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(2)
-            environment.createSession(model.absolutePath, options).also { session = it }
+            // Reports are occasional, not a continuous video stream. Do not
+            // retain the CPU arena's high-water allocation between photos.
+            options.setCPUArenaAllocator(false)
+            environment.createSession(model, options).also { session = it }
         }
     }
 
     suspend fun analyze(context: Context, original: Bitmap): Result = withContext(Dispatchers.Default) {
         lock.withLock {
             val inputBitmap = original.scale(512, 512, true)
-            val pixels = IntArray(512 * 512)
-            inputBitmap.getPixels(pixels, 0, 512, 0, 0, 512, 512)
+            val rgb = pixels
+            inputBitmap.getPixels(rgb, 0, 512, 0, 0, 512, 512)
             if (inputBitmap !== original) inputBitmap.recycle()
-            val values = FloatArray(pixels.size * 3)
-            val means = floatArrayOf(.485f, .456f, .406f)
-            val stds = floatArrayOf(.229f, .224f, .225f)
-            for (i in pixels.indices) {
-                val channels = intArrayOf(Color.red(pixels[i]), Color.green(pixels[i]), Color.blue(pixels[i]))
-                for (c in 0..2) values[c * pixels.size + i] = (channels[c] / 255f - means[c]) / stds[c]
+            val input = values
+            input.clear()
+            for (i in rgb.indices) {
+                val pixel = rgb[i]
+                input.put(i, (Color.red(pixel) / 255f - .485f) / .229f)
+                input.put(rgb.size + i, (Color.green(pixel) / 255f - .456f) / .224f)
+                input.put(2 * rgb.size + i, (Color.blue(pixel) / 255f - .406f) / .225f)
             }
             val detector = session(context.applicationContext)
-            val boxes = OnnxTensor.createTensor(environment, FloatBuffer.wrap(values), longArrayOf(1, 3, 512, 512)).use { tensor ->
+            val boxes = OnnxTensor.createTensor(environment, input, longArrayOf(1, 3, 512, 512)).use { tensor ->
                 detector.run(mapOf("input" to tensor)).use { output ->
                     @Suppress("UNCHECKED_CAST")
                     val coordinates = (output.get("dets").get().value as Array<Array<FloatArray>>)[0]

@@ -1,6 +1,8 @@
 package com.example.floodwatch.ui
 
+import androidx.core.view.isVisible
 import com.example.floodwatch.BuildConfig
+import com.example.floodwatch.data.ActiveAlerts
 import com.example.floodwatch.data.AlertSeverity
 import com.example.floodwatch.data.AppLocation
 import com.example.floodwatch.data.FloodAlert
@@ -9,10 +11,18 @@ import com.example.floodwatch.data.PermanentFloodZone
 import com.example.floodwatch.data.OpenWeatherApi
 import com.example.floodwatch.data.FloodRepository
 import com.example.floodwatch.data.RetrofitInstance
-import com.example.floodwatch.data.SupabaseClient
+import com.example.floodwatch.data.launchResidentChannel
 import com.example.floodwatch.R
 
 import android.Manifest
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.joinAll
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -31,16 +41,20 @@ import androidx.fragment.app.Fragment
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.floodwatch.databinding.FragmentHomeBinding
 import com.example.floodwatch.util.ReportTimestampFormatter
 import com.example.floodwatch.util.FloodReferenceCandidate
 import com.example.floodwatch.util.FloodReferenceSelector
 import com.example.floodwatch.util.PermanentFloodZoneResolver
+import com.example.floodwatch.util.FloodRiskSelector
 import com.example.floodwatch.util.PermanentZoneDisplayState
-import com.bumptech.glide.Glide
 import com.google.android.gms.maps.*
 import com.google.android.gms.maps.model.*
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -51,8 +65,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.RealtimeChannel
-import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import java.net.URL
 import java.text.NumberFormat
@@ -68,7 +80,18 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
-    private lateinit var googleMap: GoogleMap
+    private var readyMap: GoogleMap? = null
+    private var locationRequest: CancellationTokenSource? = null
+    private var pendingCenter: LatLng? = null
+    private val googleMap get() = checkNotNull(readyMap)
+    private var refreshJob: Job? = null
+    private var reportJob: Job? = null
+    private var reportPending = false
+    private var offline = false
+    private val unavailable = mutableSetOf<Int>()
+    private val alertModel get() = ViewModelProvider(requireActivity())[AlertsViewModel::class.java]
+    private var featuredAlert: FloodAlert? = null
+    private var alertDetails: androidx.appcompat.app.AlertDialog? = null
     private var currentOverlay: TileOverlay? = null
     private val floodReportMarkers = mutableListOf<Marker>()
     private var floodReferenceCircle: Circle? = null
@@ -77,13 +100,12 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     private val permanentZoneByCircleId = mutableMapOf<String, PermanentFloodZone>()
     private var latestPermanentZones: List<PermanentFloodZone> = emptyList()
     private var activeReportsForZones: List<FloodReport> = emptyList()
-    private var reportsRealtimeChannel: RealtimeChannel? = null
-    private var reportsRealtimeJob: Job? = null
+    private var riskExpiry: Job? = null
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) fetchGpsAltitude()
+        if (granted && _binding != null) fetchGpsAltitude()
         else _binding?.textViewElevation?.setText(R.string.gps_permission_required)
     }
 
@@ -102,7 +124,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
 
     private val refreshRunnable = object : Runnable {
         override fun run() {
-            if (::googleMap.isInitialized && _binding != null) {
+            if (_binding != null) {
                 refreshData()
                 handler.postDelayed(this, refreshInterval)
             }
@@ -117,8 +139,24 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         binding.mapView.onCreate(savedInstanceState)
-        binding.mapView.getMapAsync(this)
+        val currentView = binding
+        binding.mapView.getMapAsync { map ->
+            if (_binding === currentView) onMapReady(map)
+        }
+        binding.homeSwipe.setColorSchemeResources(R.color.home_dash_accent)
+        binding.homeSwipe.setProgressBackgroundColorSchemeResource(R.color.home_dash_card)
+        binding.homeSwipe.setOnRefreshListener { refreshData(manual = true) }
+        binding.refreshHome.setOnClickListener { refreshData(manual = true) }
+        binding.homeRetry.setOnClickListener { refreshData(manual = true) }
+        observeReportChanges()
+        observeConnectivity()
         setupClickListeners()
+        ResidentTools.setupIntro(binding.introPanel)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                alertModel.activeAlerts.collect(::renderAlerts)
+            }
+        }
         binding.textViewStatus.text = getString(R.string.monitoring_service_area_format, serviceArea)
         binding.textViewRiskArea.text = serviceArea
         binding.textViewAlertDetails.paintFlags =
@@ -128,9 +166,10 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     private fun setupClickListeners() {
-        binding.buttonZoomIn.setOnClickListener { if (::googleMap.isInitialized) googleMap.animateCamera(CameraUpdateFactory.zoomIn()) }
-        binding.buttonZoomOut.setOnClickListener { if (::googleMap.isInitialized) googleMap.animateCamera(CameraUpdateFactory.zoomOut()) }
+        binding.buttonZoomIn.setOnClickListener { zoomByStep(1f) }
+        binding.buttonZoomOut.setOnClickListener { zoomByStep(-1f) }
         binding.buttonRainLayer.setOnClickListener {
+            if (readyMap == null) return@setOnClickListener
             switchWeatherLayer("precipitation_new")
             if (latestRainfallMm <= 0.0) {
                 Toast.makeText(
@@ -147,8 +186,16 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         binding.textViewRiskDetails.setOnClickListener { showRiskDetails() }
     }
 
+    private fun zoomByStep(step: Float) {
+        val map = readyMap ?: return
+        val current = map.cameraPosition
+        val zoom = (current.zoom + step).coerceIn(map.minZoomLevel, map.maxZoomLevel)
+        val target = com.google.android.gms.maps.model.CameraPosition.builder(current).zoom(zoom).build()
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(target))
+    }
+
     override fun onMapReady(map: GoogleMap) {
-        googleMap = map
+        readyMap = map
         // A custom lower-right location button is used instead of Google's top-right button.
         googleMap.uiSettings.isMyLocationButtonEnabled = false
 
@@ -162,14 +209,16 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
 
         googleMap.moveCamera(
             CameraUpdateFactory.newLatLngZoom(
-                serviceAreaLocation,
+                pendingCenter ?: serviceAreaLocation,
                 AppLocation.DEFAULT_ZOOM
             )
         )
+        if (pendingCenter != null || locationRequest != null) enableLocationLayer()
+        pendingCenter = null
         googleMap.setOnMapLoadedCallback {
             // This callback is only needed for the initial cold load.
-            googleMap.setOnMapLoadedCallback(null)
-            googleMap.isTrafficEnabled = true
+            map.setOnMapLoadedCallback(null)
+            if (readyMap === map) map.isTrafficEnabled = true
         }
         googleMap.setOnInfoWindowClickListener { marker ->
             (marker.tag as? FloodReport)?.let(::showFloodReportDetails)
@@ -181,9 +230,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                 permanentZoneByCircleId[circle.id]?.let(::showPermanentZoneDetails)
             }
         }
-        observeReportChanges()
-        refreshData()
-        startAutoRefresh()
+        renderReportMap()
     }
 
     private fun fetchGpsAltitude() {
@@ -197,59 +244,136 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         }
 
         binding.textViewElevation.setText(R.string.reading_gps_elevation)
-        if (::googleMap.isInitialized) {
-            // The blue dot shows the exact position represented by the GPS altitude badge.
-            try {
-                googleMap.isMyLocationEnabled = true
-            } catch (error: SecurityException) {
-                Log.e("GpsAltitude", "Unable to enable location layer", error)
-            }
-        }
-        val client = LocationServices.getFusedLocationProviderClient(requireActivity())
+        enableLocationLayer()
+        locationRequest?.cancel()
+        pendingCenter = null
         val token = CancellationTokenSource()
-        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, token.token)
-            .addOnSuccessListener { location ->
-                if (location?.hasAltitude() == true) {
-                    val accuracy = if (location.hasVerticalAccuracy()) {
-                        " ±%.0f m".format(Locale.getDefault(), location.verticalAccuracyMeters)
-                    } else ""
-                    _binding?.textViewElevation?.text = getString(
-                        R.string.gps_elevation_format,
-                        location.altitude,
-                        accuracy
-                    )
-                    if (::googleMap.isInitialized) {
-                        val devicePosition = LatLng(location.latitude, location.longitude)
-                        googleMap.animateCamera(
-                            CameraUpdateFactory.newLatLngZoom(devicePosition, 16f)
-                        )
+        locationRequest = token
+        val request = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setDurationMillis(15_000L)
+            .build()
+        LocationServices.getFusedLocationProviderClient(requireActivity())
+            .getCurrentLocation(request, token.token)
+            .addOnCompleteListener { result ->
+                if (locationRequest !== token) return@addOnCompleteListener
+                locationRequest = null
+                showDeviceLocation(if (result.isSuccessful) result.result else null)
+            }
+    }
+
+    private fun enableLocationLayer() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            readyMap?.isMyLocationEnabled = true
+        } catch (error: SecurityException) {
+            Log.w("GpsAltitude", "Location permission changed", error)
+        }
+    }
+
+    private fun showDeviceLocation(location: android.location.Location?) {
+        val b = _binding ?: return
+        // A valid horizontal fix does not require an altitude reading.
+        if (location != null) {
+            val point = LatLng(location.latitude, location.longitude)
+            val map = readyMap
+            if (map == null) pendingCenter = point
+            else map.moveCamera(CameraUpdateFactory.newLatLngZoom(point, AppLocation.DEFAULT_ZOOM))
+        }
+        if (location?.hasAltitude() != true) {
+            b.textViewElevation.setText(R.string.gps_elevation_unavailable)
+            return
+        }
+        val accuracy = if (location.hasVerticalAccuracy()) {
+            " ±%.0f m".format(Locale.getDefault(), location.verticalAccuracyMeters)
+        } else ""
+        b.textViewElevation.text = getString(R.string.gps_elevation_format, location.altitude, accuracy)
+    }
+
+    private fun observeConnectivity() {
+        val manager = requireContext().getSystemService(ConnectivityManager::class.java) ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                callbackFlow {
+                    fun publish() {
+                        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+                        trySend(caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
                     }
-                } else {
-                    _binding?.textViewElevation?.setText(R.string.gps_elevation_unavailable)
+                    val callback = object : ConnectivityManager.NetworkCallback() {
+                        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = publish()
+                        override fun onLost(network: Network) = publish()
+                    }
+                    manager.registerDefaultNetworkCallback(callback)
+                    publish()
+                    awaitClose { manager.unregisterNetworkCallback(callback) }
+                }.distinctUntilChanged().collect { connected ->
+                    val reconnect = offline && connected
+                    offline = !connected
+                    renderNotice()
+                    if (reconnect) {
+                        refreshJob?.join()
+                        if (isResumed) refreshData(manual = true)
+                    }
                 }
             }
-            .addOnFailureListener { error ->
-                Log.e("GpsAltitude", "Unable to read altitude: ${error.message}")
-                _binding?.textViewElevation?.setText(R.string.gps_elevation_unavailable)
+        }
+    }
+
+    private fun setFailure(source: Int, failed: Boolean) {
+        if (failed) unavailable.add(source) else unavailable.remove(source)
+        renderNotice()
+    }
+
+    private fun renderNotice() {
+        val b = _binding ?: return
+        val message = when {
+            offline -> listOfNotNull(getString(R.string.home_offline), ResidentTools.snapshot(requireContext())).joinToString("\n")
+            unavailable.isNotEmpty() -> getString(R.string.home_partial,
+                unavailable.joinToString { getString(it) })
+            else -> null
+        }
+        b.homeNoticeText.text = message
+        b.homeNotice.visibility = if (message == null) View.GONE else View.VISIBLE
+    }
+
+    private fun refreshData(manual: Boolean = false) {
+        if (manual) {
+            binding.homeSwipe.isRefreshing = true
+            alertModel.refreshAlerts()
+        }
+        if (refreshJob?.isActive == true) return
+        val view = binding
+        refreshJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                currentOverlay?.clearTileCache()
+                joinAll(refreshReports(), fetchPermanentFloodZones(true),
+                    fetchWeatherData(AppLocation.LAT, AppLocation.LNG))
+            } finally {
+                if (_binding === view) view.homeSwipe.isRefreshing = false
             }
+        }
     }
 
-    private fun refreshData() {
-        // Weather tiles load on demand when a layer button is selected. Starting
-        // them here makes two tile providers compete during the base map cold load.
-        updateLastUpdated()
-        fetchFloodReports()
-        fetchFloodAlerts()
-        fetchPermanentFloodZones()
-        fetchWeatherData(AppLocation.LAT, AppLocation.LNG)
-        // Force the selected weather layer to request fresh tiles every refresh.
-        currentOverlay?.clearTileCache()
+    private suspend fun <T : Any> dashboardRead(block: suspend () -> T): T {
+        // A queued refresh can otherwise wait for multiple HTTP timeouts in
+        // airplane mode. Check again on each retry; reconnect triggers a new read.
+        val manager = requireContext().getSystemService(ConnectivityManager::class.java)
+        if (manager != null && manager.activeNetwork == null) {
+            // Let the current UI callback finish before reporting the failed read.
+            kotlinx.coroutines.yield()
+            throw java.net.UnknownHostException("No active network")
+        }
+        return withTimeoutOrNull(15_000L) { block() }
+            ?: throw java.net.SocketTimeoutException("Dashboard refresh timed out")
     }
 
-    private fun fetchWeatherData(lat: Double, lon: Double) {
+    private fun fetchWeatherData(lat: Double, lon: Double): Job =
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val response = weatherApi.getWeather(lat, lon, apiKey)
+                val response = dashboardRead { weatherApi.getWeather(lat, lon, apiKey) }
+                setFailure(R.string.home_sync_weather, false)
                 _binding?.let { b ->
                     b.textViewTemp.text = getString(
                         R.string.temperature_celsius_format,
@@ -292,7 +416,9 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("WeatherAPI", "Error: ${e.message}")
+                setFailure(R.string.home_sync_weather, true)
+                // Network exceptions can include the weather request URL and API key.
+                if (!offline) Log.w("WeatherAPI", "Weather refresh failed: ${e.javaClass.simpleName}")
                 _binding?.let { b ->
                     b.textViewCondition.setText(R.string.weather_unavailable)
                     b.textViewTemp.setText(R.string.temperature_unavailable)
@@ -302,114 +428,138 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                 }
             }
         }
-    }
 
-    private fun fetchFloodReports(forceRefresh: Boolean = false) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val reports = FloodRepository.verifiedReports(forceRefresh)
-
-                // Map markers — VERIFIED na reports lang
-                val activeCutoff = System.currentTimeMillis() - REPORT_ACTIVE_WINDOW_MS
-                val activeVerifiedReports = reports.filter { report ->
-                    report.createdAt?.let(::parseTimestampMillis)?.let { it >= activeCutoff } == true
-                }
-
-                // Do not call GoogleMap.clear() here. It also removes the active
-                // weather TileOverlay, which made the map layer disappear as soon
-                // as the asynchronous report request completed.
-                floodReportMarkers.forEach { it.remove() }
-                floodReportMarkers.clear()
-                activeVerifiedReports.forEach { report ->
-                    val timestamp = report.createdAt?.let { formatReportDate(it) } ?: ""
-                    val details = getString(
-                        R.string.map_report_marker_preview,
-                        report.floodLevel ?: getString(R.string.value_not_available),
-                        report.passability ?: getString(R.string.status_unknown),
-                        timestamp
-                    )
-
-                    val marker = googleMap.addMarker(
-                        MarkerOptions()
-                            .position(LatLng(report.latitude, report.longitude))
-                            .title(getString(R.string.verified_flood_report))
-                            .snippet(details)
-                            .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
-                    )
-                    marker?.tag = report
-                    marker?.let(floodReportMarkers::add)
-                }
-                activeReportsForZones = activeVerifiedReports
-
-                renderFloodReference(activeVerifiedReports)
-                renderPermanentFloodZones()
-
-                updateRiskCard(activeVerifiedReports)
-
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("FloodWatch", "Supabase Error: ${e.message}")
-                _binding?.let { b ->
-                    b.textViewRiskLevel.setText(R.string.data_unavailable)
-                    b.textViewStreetStatus.setText(R.string.status_unknown)
-                    b.textViewStreetStatus.setTextColor(Color.GRAY)
-                    b.progressBarRisk.progress = 0
-                }
-            }
+    // Coalesce realtime events, but always read once more if an event arrives during a read.
+    private fun refreshReports(): Job {
+        reportJob?.takeIf { it.isActive }?.let {
+            reportPending = true
+            return it
         }
-    }
-
-    private fun fetchFloodAlerts() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val alerts = FloodRepository.activeAlerts()
-
-                _binding?.let { b ->
-                    b.textViewActiveAlerts.text = String.format(
-                        Locale.getDefault(),
-                        "%02d",
-                        alerts.size
-                    )
-                    updateEvacuationStatus(alerts)
-
-                    if (alerts.isNotEmpty()) {
-                        val latest = alerts.maxByOrNull {
-                            parseTimestampMillis(it.createdAt) ?: Long.MIN_VALUE
-                        } ?: alerts.first()
-                        b.textViewAlertTitle.text = latest.title
-                        b.textViewAlertDesc.text  = latest.message
-                        b.textViewAlertUpdated.text = formatRelativeTime(latest.createdAt)
-                    } else {
-                        b.textViewAlertTitle.setText(R.string.no_active_alerts)
-                        b.textViewAlertDesc.setText(R.string.all_clear_no_incidents)
-                        b.textViewAlertUpdated.text = ""
+        return viewLifecycleOwner.lifecycleScope.launch {
+            do {
+                reportPending = false
+                val reports = try {
+                    dashboardRead {
+                        FloodRepository.homeReports(true, System.currentTimeMillis() - FloodRiskSelector.WINDOW_MS)
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    setFailure(R.string.home_sync_reports, true)
+                    if (activeReportsForZones.isEmpty()) showRiskUnavailable()
+                    continue
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("FloodWatch", "Alerts Error: ${e.message}")
-                _binding?.let { b ->
-                    b.textViewActiveAlerts.setText(R.string.value_unavailable)
-                    b.textViewEvacStatus.setText(R.string.status_unknown)
-                    b.textViewEvacStatus.setTextColor(Color.GRAY)
-                    b.textViewAlertTitle.setText(R.string.alerts_unavailable)
-                    b.textViewAlertDesc.setText(R.string.check_connection_try_again)
-                    b.textViewAlertUpdated.text = ""
-                }
+                setFailure(R.string.home_sync_reports, false)
+                applyReports(reports)
+                ResidentTools.saveSnapshot(requireContext(), activeReportsForZones.size)
+                updateLastUpdated()
+            } while (reportPending)
+        }.also { reportJob = it }
+    }
+
+    private fun showRiskUnavailable() {
+        val b = _binding ?: return
+        b.textViewRiskLevel.setText(R.string.data_unavailable)
+        b.textViewRiskArea.text = serviceArea
+        b.textRiskTime.visibility = View.GONE
+        b.textRiskNote.visibility = View.GONE
+        b.textViewStreetStatus.visibility = View.GONE
+        b.progressBarRisk.progress = 0
+    }
+
+    private fun applyReports(reports: List<FloodReport>) {
+        riskExpiry?.cancel()
+        val now = System.currentTimeMillis()
+        val snapshot = FloodRiskSelector.window(reports, now)
+        activeReportsForZones = snapshot.reports
+        if (snapshot.reports.isEmpty() && R.string.home_sync_reports in unavailable) {
+            showRiskUnavailable()
+        } else {
+            updateRiskCard(snapshot.reports)
+        }
+        renderReportMap()
+        // One timer keeps markers, reference circles and risk in the same 24-hour window.
+        snapshot.nextExpiry?.let { end ->
+            riskExpiry = viewLifecycleOwner.lifecycleScope.launch {
+                kotlinx.coroutines.delay((end - System.currentTimeMillis()).coerceAtLeast(1L))
+                applyReports(activeReportsForZones)
             }
         }
     }
 
-    private fun updateEvacuationStatus(alerts: List<FloodAlert>) {
-        val highestSeverity = alerts.maxOfOrNull { it.severity.ordinal } ?: -1
-        val (status, color) = when (highestSeverity) {
-            AlertSeverity.CRITICAL.ordinal -> "EVACUATE" to "#DC2626"
-            AlertSeverity.WARNING.ordinal -> "READY" to "#EA580C"
-            AlertSeverity.WATCH.ordinal -> "STANDBY" to "#D97706"
-            AlertSeverity.ADVISORY.ordinal -> "MONITOR" to "#0284C7"
-            else -> "NORMAL" to "#16A34A"
+    private fun renderReportMap() {
+        if (readyMap == null) return
+        // Do not call GoogleMap.clear() here. It also removes the active
+        // weather TileOverlay, which made the map layer disappear as soon
+        // as the asynchronous report request completed.
+        floodReportMarkers.forEach { it.remove() }
+        floodReportMarkers.clear()
+        activeReportsForZones.forEach { report ->
+            val timestamp = report.createdAt?.let { formatReportDate(it) } ?: ""
+            val details = getString(
+                R.string.map_report_marker_preview,
+                report.floodLevel ?: getString(R.string.value_not_available),
+                report.passability ?: getString(R.string.status_unknown),
+                timestamp
+            )
+
+            val marker = googleMap.addMarker(
+                MarkerOptions()
+                    .position(LatLng(report.latitude, report.longitude))
+                    .title(getString(R.string.verified_flood_report))
+                    .snippet(details)
+                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
+            )
+            marker?.tag = report
+            marker?.let(floodReportMarkers::add)
+        }
+        renderFloodReference(activeReportsForZones)
+        renderPermanentFloodZones()
+    }
+
+    private fun renderAlerts(state: ActiveAlerts) {
+        val b = _binding ?: return
+        setFailure(R.string.home_sync_alerts, state.error != null)
+        val featured = state.priorityAlert
+        // The dialog is a snapshot. Never leave an obsolete advisory over a new one.
+        if (featured != featuredAlert) {
+            alertDetails?.dismiss()
+            featuredAlert = featured
+        }
+        b.textViewAlertDetails.visibility = if (featured != null) View.VISIBLE else View.GONE
+        if (state.loading || state.error != null) {
+            b.textViewActiveAlerts.setText(R.string.value_unavailable)
+            b.textViewEvacStatus.setText(R.string.status_unknown)
+            b.textViewEvacStatus.setTextColor(Color.GRAY)
+            b.textViewAlertTitle.setText(
+                if (state.loading) R.string.fragment_home_text_2 else R.string.alerts_unavailable
+            )
+            b.textViewAlertDesc.text = if (state.loading) "" else getString(R.string.check_connection_try_again)
+            b.textViewAlertUpdated.text = ""
+            return
+        }
+
+        val alerts = state.alerts
+        b.textViewActiveAlerts.text = String.format(Locale.getDefault(), "%02d", alerts.size)
+        updateEvacuationStatus(featured?.severity)
+        if (featured != null) {
+            b.textViewAlertTitle.text = featured.title
+            b.textViewAlertDesc.text = featured.message
+            b.textViewAlertUpdated.text = formatRelativeTime(featured.createdAt)
+        } else {
+            b.textViewAlertTitle.setText(R.string.no_active_alerts)
+            b.textViewAlertDesc.setText(R.string.no_barangay_alerts)
+            b.textViewAlertUpdated.text = ""
+        }
+    }
+
+    private fun updateEvacuationStatus(severity: AlertSeverity?) {
+        val (status, color) = when (severity) {
+            AlertSeverity.CRITICAL -> "EVACUATE" to "#DC2626"
+            AlertSeverity.WARNING -> "READY" to "#EA580C"
+            AlertSeverity.WATCH -> "STANDBY" to "#D97706"
+            AlertSeverity.ADVISORY -> "MONITOR" to "#0284C7"
+            null -> getString(R.string.value_unavailable) to "#6B7280"
         }
         _binding?.textViewEvacStatus?.apply {
             text = status
@@ -418,37 +568,33 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     private fun updateRiskCard(reports: List<FloodReport>) {
-        // The newest verified report represents the current road condition.
-        // An older, more severe report must not override a newer update.
-        val latestReport = reports.maxByOrNull { report ->
-            report.createdAt?.let(::parseTimestampMillis) ?: Long.MIN_VALUE
+        val b = _binding ?: return
+        val reading = FloodRiskSelector.select(reports, System.currentTimeMillis())
+        val level = reading?.severity ?: 0
+        val (label, color) = when (level) {
+            4 -> R.string.risk_critical to R.color.alerts_warning
+            3 -> R.string.risk_high to R.color.alerts_warning
+            2 -> R.string.risk_moderate to R.color.alerts_watch
+            1 -> R.string.risk_low to R.color.home_dash_accent
+            else -> (if (reading == null) R.string.risk_none else R.string.risk_unknown) to R.color.home_dash_muted
         }
-        val latestSeverity = latestReport?.let { report ->
-            report.severity ?: when (report.floodLevel?.uppercase()) {
-                "CRITICAL" -> 4
-                "HIGH" -> 3
-                "MODERATE", "MEDIUM" -> 2
-                "LOW" -> 1
-                else -> 0
-            }
-        } ?: 0
-
-        val risk = when (latestSeverity.coerceIn(0, 4)) {
-            4 -> RiskUi("Critical Threat", "NOT PASSABLE", 100, "#DC2626")
-            3 -> RiskUi("High Threat", "AVOID AREA", 75, "#EF4444")
-            2 -> RiskUi("Moderate Threat", "CAUTION", 50, "#D97706")
-            1 -> RiskUi("Low Threat", "PASSABLE", 25, "#16A34A")
-            else -> RiskUi("No Verified Risk", "STABLE", 0, "#16A34A")
+        val tint = requireContext().getColor(color)
+        b.textViewRiskLevel.setText(label)
+        b.textViewStreetStatus.visibility = if (level == 0) View.GONE else View.VISIBLE
+        b.textViewStreetStatus.text = getString(R.string.risk_level_number, level)
+        b.textViewStreetStatus.setTextColor(tint)
+        b.progressBarRisk.progress = level * 25
+        b.progressBarRisk.progressTintList = ColorStateList.valueOf(tint)
+        b.textRiskNote.visibility = View.VISIBLE
+        b.textRiskNote.setText(if (reading == null) R.string.risk_missing else R.string.risk_note)
+        b.textRiskTime.visibility = if (reading == null) View.GONE else View.VISIBLE
+        if (reading == null) {
+            b.textViewRiskArea.text = serviceArea
+            return
         }
-
-        _binding?.let { b ->
-            b.textViewRiskLevel.text = risk.label
-            b.textViewStreetStatus.text = risk.status
-            b.textViewStreetStatus.setTextColor(risk.color.toColorInt())
-            b.progressBarRisk.progress = risk.progress
-            b.progressBarRisk.progressTintList =
-                android.content.res.ColorStateList.valueOf(risk.color.toColorInt())
-        }
+        b.textViewRiskArea.text = reading.location?.let { getString(R.string.risk_area, it) }
+            ?: getString(R.string.risk_no_location)
+        b.textRiskTime.text = getString(R.string.risk_time, reading.timestamp)
     }
 
     private fun formatRelativeTime(dateStr: String?): String {
@@ -492,23 +638,24 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         )
     }
 
-    private fun fetchPermanentFloodZones(forceRefresh: Boolean = false) {
+    private fun fetchPermanentFloodZones(forceRefresh: Boolean): Job =
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                latestPermanentZones = FloodRepository.permanentFloodZones(forceRefresh)
+                latestPermanentZones = dashboardRead { FloodRepository.permanentFloodZones(forceRefresh) }
+                setFailure(R.string.home_sync_zones, false)
                 renderPermanentFloodZones()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                setFailure(R.string.home_sync_zones, true)
                 Log.w("FloodWatch", "Permanent flood zones unavailable", error)
             }
         }
-    }
 
     private fun switchWeatherLayer(layer: String) {
+        if (readyMap == null) return
         addWeatherOverlay(layer)
         updateWeatherLayerButtons(layer)
-        updateLastUpdated()
     }
 
     private fun updateWeatherLayerButtons(layer: String) {
@@ -532,8 +679,10 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     private fun updateLastUpdated() {
-        val sdf = SimpleDateFormat("hh:mm a, dd MMM yyyy", Locale.getDefault())
-        _binding?.textLastUpdated?.text = getString(R.string.last_updated, sdf.format(Date()))
+        val sdf = SimpleDateFormat("MMM d, h:mm a 'PHT'", Locale.ENGLISH).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Manila")
+        }
+        _binding?.textLastUpdated?.text = getString(R.string.home_reports_sync, sdf.format(Date()))
     }
 
     private fun formatReportDate(dateStr: String): String {
@@ -555,14 +704,16 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     private fun showAlertDetails() {
-        val b = _binding ?: return
-        MaterialAlertDialogBuilder(
+        val alert = featuredAlert ?: return
+        if (alertDetails?.isShowing == true) return
+        alertDetails = MaterialAlertDialogBuilder(
             requireContext(),
             R.style.ThemeOverlay_FloodWatch_MaterialAlertDialog
         )
-            .setTitle(b.textViewAlertTitle.text)
-            .setMessage(b.textViewAlertDesc.text)
+            .setTitle(alert.title)
+            .setMessage(alert.message)
             .setPositiveButton("OK", null)
+            .setOnDismissListener { if (alertDetails === it) alertDetails = null }
             .show()
     }
 
@@ -574,8 +725,13 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         )
             .setTitle(b.textViewRiskLevel.text)
             .setMessage(
-                "Area status: ${b.textViewStreetStatus.text}\n" +
-                    "Risk is based on the latest verified report from the last 24 hours."
+                listOfNotNull(
+                    b.textViewRiskArea.text,
+                    b.textRiskTime.text.takeIf { b.textRiskTime.isVisible },
+                    b.textRiskNote.text.takeIf { b.textRiskNote.isVisible },
+                    getString(R.string.risk_method),
+                    getString(R.string.res_legend) + "\n" + getString(R.string.res_levels)
+                ).joinToString("\n\n")
             )
             .setPositiveButton("OK", null)
             .show()
@@ -609,7 +765,8 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             val estimatedDepth = report.wheelEstimatedDepthCm
             visibility = if (estimatedDepth != null) View.VISIBLE else View.GONE
             if (estimatedDepth != null) {
-                text = getString(R.string.report_details_estimated_depth, estimatedDepth)
+                text = listOfNotNull(getString(R.string.report_details_estimated_depth, estimatedDepth),
+                    report.wheelCount?.let { getString(R.string.res_wheels, it) }).joinToString("\n")
             }
         }
         content.findViewById<TextView>(R.id.reportDetailsDescription).apply {
@@ -634,11 +791,9 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             ?: report.imageUrl?.takeIf { it.isNotBlank() }
         image.visibility = if (imageUrl != null) View.VISIBLE else View.GONE
         if (imageUrl != null) {
-            Glide.with(this)
-                .load(imageUrl)
-                .override(1200, 900)
-                .centerCrop()
-                .into(image)
+            image.contentDescription = getString(R.string.res_zoom)
+            image.setOnClickListener { ReportPhoto.open(image, imageUrl) }
+            ResidentImage.load(image, imageUrl) { override(1200, 900).centerCrop() }
         }
 
         MaterialAlertDialogBuilder(
@@ -687,7 +842,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     private fun renderPermanentFloodZones() {
-        if (!::googleMap.isInitialized) return
+        if (readyMap == null) return
         permanentZoneCircles.forEach(Circle::remove)
         permanentZoneCircles.clear()
         permanentZoneByCircleId.clear()
@@ -814,41 +969,32 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         }
 
     private fun observeReportChanges() {
-        reportsRealtimeJob?.cancel()
-        reportsRealtimeJob = viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val channel = SupabaseClient.client.channel("dashboard-report-markers")
-                reportsRealtimeChannel = channel
-                val inserts = channel
-                    .postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-                        table = "flood_reports"
-                    }.map { Unit }
-                val updates = channel
-                    .postgresChangeFlow<PostgresAction.Update>(schema = "public") {
-                        table = "flood_reports"
-                    }.map { Unit }
-                val deletes = channel
-                    .postgresChangeFlow<PostgresAction.Delete>(schema = "public") {
-                        table = "flood_reports"
-                    }.map { Unit }
-                channel.subscribe()
-                merge(inserts, updates, deletes).collect {
-                    FloodRepository.invalidate()
-                    if (_binding != null && ::googleMap.isInitialized) {
-                        fetchFloodReports(forceRefresh = true)
-                    }
+        viewLifecycleOwner.lifecycleScope.launchResidentChannel("dashboard-report-markers") { channel ->
+            val inserts = channel
+                .postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                    table = "flood_reports"
+                }.map { Unit }
+            val updates = channel
+                .postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+                    table = "flood_reports"
+                }.map { Unit }
+            val deletes = channel
+                .postgresChangeFlow<PostgresAction.Delete>(schema = "public") {
+                    table = "flood_reports"
+                }.map { Unit }
+            channel.subscribe()
+            merge(inserts, updates, deletes).collect {
+                FloodRepository.invalidate()
+                if (_binding != null && viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    refreshReports()
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.w("FloodWatch", "Realtime marker refresh unavailable", error)
             }
         }
     }
 
     private fun startAutoRefresh() {
         handler.removeCallbacks(refreshRunnable)
-        if (::googleMap.isInitialized && _binding != null) {
+        if (_binding != null) {
             handler.postDelayed(refreshRunnable, refreshInterval)
         }
     }
@@ -861,13 +1007,8 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     override fun onResume() {
         super.onResume()
         binding.mapView.onResume()
-        if (::googleMap.isInitialized) {
-            // Do not reuse a marker cache after returning from the admin app or
-            // background; a report may have been trashed while this screen slept.
-            FloodRepository.invalidate()
-            refreshData()
-            startAutoRefresh()
-        }
+        refreshData()
+        startAutoRefresh()
     }
 
     override fun onPause() {
@@ -877,25 +1018,34 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     override fun onStop() {
+        alertDetails?.dismiss()
+        alertDetails = null
         _binding?.mapView?.onStop()
         super.onStop()
     }
 
     override fun onDestroyView() {
+        featuredAlert = null
         handler.removeCallbacks(refreshRunnable)
         floodReportMarkers.clear()
         permanentZoneCircles.clear()
         permanentZoneByCircleId.clear()
         latestPermanentZones = emptyList()
         activeReportsForZones = emptyList()
+        locationRequest?.cancel()
+        locationRequest = null
+        pendingCenter = null
+        readyMap = null
+        currentOverlay = null
+        refreshJob = null
+        reportJob = null
+        reportPending = false
+        offline = false
+        unavailable.clear()
+        riskExpiry?.cancel()
+        riskExpiry = null
         floodReferenceCircle = null
         floodReferenceReport = null
-        reportsRealtimeJob?.cancel()
-        reportsRealtimeJob = null
-        reportsRealtimeChannel?.let { channel ->
-            lifecycleScope.launch { runCatching { channel.unsubscribe() } }
-        }
-        reportsRealtimeChannel = null
         _binding?.mapView?.onDestroy()
         _binding = null
         super.onDestroyView()
@@ -909,18 +1059,11 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         _binding?.mapView?.onSaveInstanceState(outState)
     }
 
-    private data class RiskUi(
-        val label: String,
-        val status: String,
-        val progress: Int,
-        val color: String
-    )
 
     private data class ZoneStyle(val strokeColor: Int, val fillColor: Int)
 
     companion object {
         private const val METERS_PER_SECOND_TO_KPH = 3.6
-        private const val REPORT_ACTIVE_WINDOW_MS = 24L * 60L * 60L * 1000L
         private val DEPTH_RANGE_REGEX =
             Regex("Flood depth:\\s*([0-9]+(?:-[0-9]+|\\+)\\s*cm)", RegexOption.IGNORE_CASE)
         private val ELEVATION_REGEX =

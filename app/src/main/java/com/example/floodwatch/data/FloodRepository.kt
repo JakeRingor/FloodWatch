@@ -13,20 +13,16 @@ object FloodRepository {
     private const val CACHE_TTL_MS = 60_000L
     private const val DASHBOARD_LIMIT = 100L
     private val cacheMutex = Mutex()
-    private var cachedAlerts: CacheEntry<FloodAlert>? = null
     private var cachedVerifiedReports: CacheEntry<FloodReport>? = null
     private var cachedPermanentZones: CacheEntry<PermanentFloodZone>? = null
 
-    suspend fun activeAlerts(forceRefresh: Boolean = false): List<FloodAlert> = cacheMutex.withLock {
-        cachedAlerts?.takeIf { !forceRefresh && it.isFresh() }?.items?.let { return@withLock it }
-        val items = SupabaseClient.client.from("flood_alerts").select {
+    // The foreground feed serializes alert reads. Never queue them behind map/report I/O.
+    suspend fun activeAlerts(): List<FloodAlert> =
+        SupabaseClient.client.from("flood_alerts").select {
             filter { eq("is_active", true) }
             order("created_at", Order.DESCENDING)
             range(0, DASHBOARD_LIMIT - 1)
         }.decodeList<FloodAlert>()
-        cachedAlerts = CacheEntry(items)
-        items
-    }
 
     suspend fun verifiedReports(forceRefresh: Boolean = false): List<FloodReport> =
         cacheMutex.withLock {
@@ -44,6 +40,33 @@ object FloodRepository {
             cachedVerifiedReports = CacheEntry(items)
             items
         }
+
+    // Home needs all locations within the window, even on days with over 100 reports.
+    suspend fun homeReports(forceRefresh: Boolean, cutoff: Long): List<FloodReport> {
+        val first = verifiedReports(forceRefresh)
+        if (first.size < DASHBOARD_LIMIT) return first
+        val oldest = first.last().createdAt?.let {
+            runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull()
+        }
+        if (oldest != null && oldest <= cutoff) return first
+        val items = mutableListOf<FloodReport>()
+        val since = java.time.Instant.ofEpochMilli(cutoff).toString()
+        do {
+            val offset = items.size.toLong()
+            val page = SupabaseClient.client.from("flood_reports").select {
+                filter {
+                    eq("status", "VERIFIED")
+                    FloodReport::deletedAt.isExact(null)
+                    gt("created_at", since)
+                }
+                order("created_at", Order.DESCENDING)
+                order("id", Order.DESCENDING)
+                range(offset, offset + DASHBOARD_LIMIT - 1)
+            }.decodeList<FloodReport>()
+            items.addAll(page)
+        } while (page.size == DASHBOARD_LIMIT.toInt())
+        return items
+    }
 
     suspend fun userReports(
         userId: String,
@@ -82,7 +105,6 @@ object FloodRepository {
         }
 
     fun invalidate() {
-        cachedAlerts = null
         cachedVerifiedReports = null
         cachedPermanentZones = null
     }

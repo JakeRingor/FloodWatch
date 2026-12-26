@@ -1,6 +1,6 @@
 package com.example.floodwatch.ui
 
-import android.graphics.Color
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,10 +9,12 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.cardview.widget.CardView
-import androidx.core.graphics.toColorInt
+import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.floodwatch.R
@@ -20,6 +22,7 @@ import com.example.floodwatch.data.AlertSeverity
 import com.example.floodwatch.data.FloodAlert
 import com.example.floodwatch.util.UiError
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.launch
 
 class AlertsFragment : Fragment() {
     private lateinit var recyclerViewReports: RecyclerView
@@ -47,28 +50,37 @@ class AlertsFragment : Fragment() {
         loadingView = view.findViewById(R.id.alertsLoading)
         retryButton = view.findViewById(R.id.alertsRetry)
 
-        reportAdapter = FloodReportAdapter()
+        reportAdapter = FloodReportAdapter(itemLayout = R.layout.item_verified_report)
         recyclerViewReports.layoutManager = LinearLayoutManager(requireContext())
         recyclerViewReports.isNestedScrollingEnabled = false
         recyclerViewReports.adapter = reportAdapter
 
-        viewModel = ViewModelProvider(this)[AlertsViewModel::class.java]
+        viewModel = ViewModelProvider(requireActivity())[AlertsViewModel::class.java]
         retryButton.setOnClickListener { viewModel.refresh(forceRefresh = true) }
-        viewModel.state.observe(viewLifecycleOwner, ::renderState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.refresh()
+                viewModel.state.collect(::renderState)
+            }
+        }
     }
 
     private fun renderState(state: AlertsUiState) {
         loadingView.visibility = if (state.loading) View.VISIBLE else View.GONE
         retryButton.visibility = if (state.error != null) View.VISIBLE else View.GONE
 
+        textViewEmptyAlerts.setText(
+            if (state.alertsUnavailable) R.string.alerts_unavailable else R.string.alerts_empty_feed
+        )
         textViewEmptyAlerts.visibility =
-            if (!state.loading && state.alerts.isEmpty()) View.VISIBLE else View.GONE
+            if (state.alertsUnavailable || (!state.loading && state.alerts.isEmpty())) View.VISIBLE else View.GONE
         layoutAlerts.visibility = if (state.alerts.isEmpty()) View.GONE else View.VISIBLE
         layoutAlerts.removeAllViews()
         state.alerts.forEach(::addAlertCard)
 
-        textViewEmptyReports.visibility =
-            if (!state.loading && state.reports.isEmpty()) View.VISIBLE else View.GONE
+        val notice = state.reportsNotice
+        if (notice != null) textViewEmptyReports.setText(notice)
+        textViewEmptyReports.visibility = if (notice != null) View.VISIBLE else View.GONE
         recyclerViewReports.visibility = if (state.reports.isEmpty()) View.GONE else View.VISIBLE
         reportAdapter.submitList(state.reports)
 
@@ -87,56 +99,22 @@ class AlertsFragment : Fragment() {
     }
 
     private fun addAlertCard(alert: FloodAlert) {
-        val card = CardView(requireContext()).apply {
-            radius = 16f
-            cardElevation = 4f
-            setCardBackgroundColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 12 }
+        val card = layoutInflater.inflate(R.layout.item_active_alert, layoutAlerts, false)
+        val severityColor = when (alert.severity) {
+            AlertSeverity.ADVISORY -> R.color.alerts_advisory
+            AlertSeverity.WATCH -> R.color.alerts_watch
+            AlertSeverity.WARNING -> R.color.alerts_warning
+            AlertSeverity.CRITICAL -> R.color.alerts_critical
         }
-        val inner = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(40, 32, 40, 32)
+        val tint = card.context.getColor(severityColor)
+        card.findViewById<TextView>(R.id.alertSeverity).apply {
+            text = alert.severity.name
+            setTextColor(tint)
+            backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(tint, 30))
         }
-        val badgeColor = when (alert.severity) {
-            AlertSeverity.ADVISORY -> "#10B981"
-            AlertSeverity.WATCH -> "#F59E0B"
-            AlertSeverity.WARNING -> "#EF4444"
-            AlertSeverity.CRITICAL -> "#7C3AED"
-        }
-        val severityView = TextView(requireContext()).apply {
-            text = getString(R.string.alert_severity_format, alert.severity)
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(badgeColor.toColorInt())
-            setPadding(20, 6, 20, 6)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 10 }
-        }
-        val titleView = TextView(requireContext()).apply {
-            text = alert.title
-            textSize = 15f
-            setTextColor("#0F2040".toColorInt())
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 6 }
-        }
-        val messageView = TextView(requireContext()).apply {
-            text = alert.message
-            textSize = 13f
-            setTextColor("#5A6268".toColorInt())
-            setLineSpacing(0f, 1.4f)
-        }
-        inner.addView(severityView)
-        inner.addView(titleView)
-        inner.addView(messageView)
-        card.addView(inner)
+        card.findViewById<View>(R.id.alertStripe).backgroundTintList = ColorStateList.valueOf(tint)
+        card.findViewById<TextView>(R.id.alertTitle).text = alert.title
+        card.findViewById<TextView>(R.id.alertMessage).text = alert.message
         layoutAlerts.addView(card)
     }
 }

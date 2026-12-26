@@ -1,5 +1,6 @@
 package com.example.floodwatch.util
 
+import com.example.floodwatch.data.UserProfile
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
@@ -12,6 +13,14 @@ object HomeZoneUtils {
 
     fun normalizeRadius(meters: Int): Int =
         meters.coerceIn(MIN_RADIUS_METERS, MAX_RADIUS_METERS)
+
+    // Match the new-report push filter. A mailing address is not a configured zone.
+    fun activeRadiusMeters(profile: UserProfile?): Int? {
+        if (profile?.homeZoneEnabled != true ||
+            profile.homeLatitude == null || profile.homeLongitude == null
+        ) return null
+        return normalizeRadius(profile.homeRadiusMeters ?: DEFAULT_RADIUS_METERS)
+    }
 
     fun distanceMeters(
         startLatitude: Double,

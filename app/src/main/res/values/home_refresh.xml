@@ -1,0 +1,10 @@
+<resources>
+    <string name="home_refresh">Refresh dashboard</string>
+    <string name="home_offline">Offline • Information may be out of date.</string>
+    <string name="home_partial">Could not refresh: %1$s. Information may be out of date.</string>
+    <string name="home_reports_sync">Reports synced: %1$s</string>
+    <string name="home_sync_reports">flood reports</string>
+    <string name="home_sync_weather">weather</string>
+    <string name="home_sync_zones">flood zones</string>
+    <string name="home_sync_alerts">alerts</string>
+</resources>

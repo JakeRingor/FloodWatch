@@ -14,14 +14,20 @@ val localProperties = Properties().apply {
     }
 }
 
+// No filter by default: Android Studio and normal builds stay universal.
+val residentAbi = providers.gradleProperty("residentAbi").orNull?.also {
+    require(it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")) { "Unsupported residentAbi" }
+}
+
 android {
     namespace = "com.example.floodwatch"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.floodwatch"
         minSdk = 26
-        targetSdk = 35
+        residentAbi?.let { ndk.abiFilters.add(it) }
+        targetSdk = 37
         versionCode = 2
         versionName = "1.1"
 
@@ -54,16 +60,21 @@ android {
     androidResources {
         // The wheel detector is already a binary model. Avoid wasting build
         // time and memory trying to compress the 122 MB ONNX asset.
-        noCompress += "onnx"
+        noCompress += listOf("onnx", "tflite")
     }
 }
 
 // Give generated APKs a clear, shareable filename instead of app-debug.apk.
 androidComponents {
+    // Smaller debug APK transfers; Android extracts the device's libraries on
+    // install. Keep release packaging unchanged for direct native loading.
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
     onVariants(selector().all()) { variant ->
         variant.outputs.forEach { output ->
             (output as? VariantOutputImpl)?.outputFileName?.set(
-                "FloodWatch.apk"
+                residentAbi?.let { "FloodWatch-$it.apk" } ?: "FloodWatch.apk"
             )
         }
     }
@@ -76,47 +87,49 @@ if (file("google-services.json").exists()) {
 
 
 dependencies {
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
-    implementation("com.google.ai.edge.litert:litert:1.4.0")
+    implementation(libs.onnxruntimeandroid)
+    implementation(libs.litert)
     // Standard Android Libraries
-    implementation("com.google.android.material:material:1.12.0")
     implementation(libs.androidx.core.ktx)
+    implementation(libs.swiperefreshlayout)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7")
-    implementation("com.google.android.gms:play-services-maps:19.0.0")
-    implementation("com.google.android.gms:play-services-location:21.0.1")
-    implementation("androidx.gridlayout:gridlayout:1.0.0")
-    implementation("androidx.exifinterface:exifinterface:1.4.1")
-    implementation("com.github.bumptech.glide:glide:4.16.0")
+    implementation(libs.lifecycleviewmodelktx)
+    implementation(libs.lifecyclelivedataktx)
+    implementation(libs.playservicesmaps)
+    implementation(libs.playserviceslocation)
+    implementation(libs.gridlayout)
+    implementation(libs.exifinterface)
+    implementation(libs.glide)
 
     // FCM is used only for delivery; Supabase remains the app database/backend.
-    implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
-    implementation("com.google.firebase:firebase-messaging")
+    implementation(platform(libs.firebasebom))
+    implementation(libs.firebasemessaging)
 
     // In-app camera preview and full-resolution capture
-    val cameraXVersion = "1.4.2"
-    implementation("androidx.camera:camera-core:$cameraXVersion")
-    implementation("androidx.camera:camera-camera2:$cameraXVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
-    implementation("androidx.camera:camera-view:$cameraXVersion")
+    implementation(libs.cameracore)
+    implementation(libs.cameracamera2)
+    implementation(libs.cameralifecycle)
+    implementation(libs.cameraview)
 
 
     implementation(platform(libs.supabase.bom))
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
     implementation(libs.supabase.storage)
-    implementation(libs.ktor.client.android)
+    // Supabase Realtime needs WebSockets in addition to the REST transport.
+    implementation(libs.ktor.client.okhttp)
 
-    // Retrofit (Optional kung gagamitin pa)
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    // OpenWeather API and hourly precipitation data.
+    implementation(libs.retrofit)
+    implementation(libs.convertergson)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinxcoroutinestest)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

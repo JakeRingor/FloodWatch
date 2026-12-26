@@ -15,6 +15,17 @@ supabase/.temp/
 
 # Local database backups may contain private user/report data
 supabase/backups/
+/backups/
+/tmp/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pkcs12
+/keystore.properties
+/signing.properties
+/.env
+/.env.local
 
 # Local working files and test screenshots
 Microsoft/

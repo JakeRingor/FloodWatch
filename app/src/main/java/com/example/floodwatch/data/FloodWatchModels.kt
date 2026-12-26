@@ -1,5 +1,6 @@
 package com.example.floodwatch.data
 
+import com.google.gson.annotations.SerializedName
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.EncodeDefault
@@ -138,7 +139,10 @@ data class FloodAlert(
     val isActive: Boolean = true,
 
     @SerialName("created_at")
-    val createdAt: String? = null
+    val createdAt: String? = null,
+
+    @SerialName("expires_at")
+    val expiresAt: String? = null
 )
 
 @Serializable
@@ -168,34 +172,46 @@ data class PermanentFloodZone(
 
 // ── WEATHER MODELS (OpenWeather API) ──────────────────────────────────────────
 
+// Retrofit uses Gson. Keep the wire names stable even in minified builds.
 @Serializable
 data class WeatherResponse(
+    @field:SerializedName("main")
     val main: MainData,
+    @field:SerializedName("weather")
     val weather: List<WeatherDescription>,
+    @field:SerializedName("wind")
     val wind: WindData,
+    @field:SerializedName("rain")
     val rain: RainData? = null
 )
 
 @Serializable
 data class MainData(
+    @field:SerializedName("temp")
     val temp: Double,
+    @field:SerializedName("humidity")
     val humidity: Int,
+    @field:SerializedName("pressure")
     val pressure: Int
 )
 
 @Serializable
 data class WeatherDescription(
+    @field:SerializedName("main")
     val main: String,
+    @field:SerializedName("description")
     val description: String
 )
 
 @Serializable
 data class WindData(
+    @field:SerializedName("speed")
     val speed: Double
 )
 
 @Serializable
 data class RainData(
+    @field:SerializedName("1h")
     @SerialName("1h")
     val oneHour: Double? = 0.0
 )

@@ -1,16 +1,17 @@
 [versions]
-agp = "9.4.0"
-kotlin = "2.4.10"
-coreKtx = "1.15.0"
+cameraX = "1.7.0"
+agp = "9.4.1"
+kotlin = "2.5.0"
+coreKtx = "1.20.0"
 junit = "4.13.2"
-junitVersion = "1.2.1"
-espressoCore = "3.6.1"
-appcompat = "1.7.0"
-material = "1.12.0"
-activity = "1.9.3"
-constraintlayout = "2.2.0"
-supabase = "3.0.1"
-ktor = "3.0.1"
+junitVersion = "1.3.0"
+espressoCore = "3.7.0"
+appcompat = "1.8.0"
+material = "1.14.0"
+activity = "1.13.0"
+constraintlayout = "2.2.2"
+supabase = "3.9.0"
+ktor = "3.6.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -21,18 +22,36 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version = "1.7.3" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version = "1.13.0" }
 
-# Updated Supabase libraries with correct artifact names for v3.0.1
-# Updated Supabase libraries with correct artifact names for v3.0.1
+# Keep all Supabase modules on the same release as the BOM.
 supabase-bom = { group = "io.github.jan-tennert.supabase", name = "bom", version.ref = "supabase" }
 supabase-realtime = { group = "io.github.jan-tennert.supabase", name = "realtime-kt", version.ref = "supabase" }
-# DAGDAGAN NG "-kt" SA DULO NG NAME:
 supabase-postgrest = { group = "io.github.jan-tennert.supabase", name = "postgrest-kt", version.ref = "supabase" }
 supabase-storage = { group = "io.github.jan-tennert.supabase", name = "storage-kt", version.ref = "supabase" }
 supabase-auth = { group = "io.github.jan-tennert.supabase", name = "auth-kt", version.ref = "supabase" }
 
-ktor-client-android = { group = "io.ktor", name = "ktor-client-android", version.ref = "ktor" }
+ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
+
+onnxruntimeandroid = { module = "com.microsoft.onnxruntime:onnxruntime-android", version = "1.32.0" }
+litert = { module = "com.google.ai.edge.litert:litert", version = "1.4.2" }
+swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version = "1.2.0" }
+lifecycleviewmodelktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version = "2.11.1" }
+lifecyclelivedataktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version = "2.11.1" }
+playservicesmaps = { module = "com.google.android.gms:play-services-maps", version = "20.1.0" }
+playserviceslocation = { module = "com.google.android.gms:play-services-location", version = "21.4.0" }
+gridlayout = { module = "androidx.gridlayout:gridlayout", version = "1.1.0" }
+exifinterface = { module = "androidx.exifinterface:exifinterface", version = "1.4.2" }
+glide = { module = "com.github.bumptech.glide:glide", version = "5.0.10" }
+firebasebom = { module = "com.google.firebase:firebase-bom", version = "35.3.0" }
+firebasemessaging = { module = "com.google.firebase:firebase-messaging" }
+cameracore = { module = "androidx.camera:camera-core", version.ref = "cameraX" }
+cameracamera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
+cameralifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
+cameraview = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
+retrofit = { module = "com.squareup.retrofit2:retrofit", version = "3.0.0" }
+convertergson = { module = "com.squareup.retrofit2:converter-gson", version = "3.0.0" }
+kotlinxcoroutinestest = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version = "1.11.0" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

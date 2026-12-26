@@ -13,8 +13,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
 import com.example.floodwatch.databinding.ActivityLoginBinding
+import com.google.android.gms.maps.MapsInitializer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -29,10 +31,19 @@ class LoginActivity : AppCompatActivity() {
     private var restoreJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_FloodWatch)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Warm Maps after drawing the login form, never on a push-only app start.
+        binding.root.doOnPreDraw { root ->
+            root.post {
+                if (!isFinishing && !isDestroyed) {
+                    MapsInitializer.initialize(applicationContext, MapsInitializer.Renderer.LATEST) { }
+                }
+            }
+        }
         binding.checkBoxKeepSigned.isChecked =
             SupabaseClient.isPersistentSessionsEnabled()
 
@@ -91,7 +102,7 @@ class LoginActivity : AppCompatActivity() {
                     }
 
                     if (rejectAdminAccount()) return@launch
-                    startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
+                    openResidentHome()
                     finish()
 
                 } catch (e: CancellationException) {
@@ -150,7 +161,7 @@ class LoginActivity : AppCompatActivity() {
                 val session = auth.currentSessionOrNull()
                 if (session?.user?.emailConfirmedAt != null) {
                     if (rejectAdminAccount()) return@launch
-                    startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
+                    openResidentHome()
                     finish()
                 }
             } catch (e: CancellationException) {
@@ -162,6 +173,16 @@ class LoginActivity : AppCompatActivity() {
                 binding.buttonLogin.setText(R.string.login_to_dashboard)
             }
         }
+    }
+
+    private fun openResidentHome() {
+        val home = Intent(this, HomeActivity::class.java)
+        // Background FCM supplies string extras to the launcher. Forward only a
+        // destination hint, never message contents or identity from an external intent.
+        if (intent.getStringExtra(HomeActivity.EXTRA_OPEN_ALERTS) == "true" &&
+            intent.getStringExtra("type") in setOf("admin_alert", "report_status", "new_report")
+        ) home.putExtra(HomeActivity.EXTRA_OPEN_ALERTS, true)
+        startActivity(home)
     }
 
     override fun onStop() {

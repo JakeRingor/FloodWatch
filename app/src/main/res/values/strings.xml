@@ -1,10 +1,8 @@
 <resources>
     <string name="app_name">FloodWatch</string>
     <string name="app_logo">FloodWatch logo</string>
-    <string name="last_updated">Last updated: %1$s</string>
     <string name="close_camera">Close camera</string>
     <string name="capture">Capture</string>
-    <string name="dashboard">Dashboard</string>
     <string name="report">Report</string>
     <string name="alerts">Alerts</string>
     <string name="my_reports">My Reports</string>
@@ -15,35 +13,31 @@
     <string name="profile_name_placeholder">FloodWatch User</string>
     <string name="profile_email_placeholder">Loading email…</string>
     <string name="profile_stat_placeholder">—</string>
-    <string name="reports_submitted">REPORTS SUBMITTED</string>
-    <string name="verified_submissions">VERIFIED SUBMISSIONS</string>
-    <string name="emergency_settings">Emergency Settings</string>
     <string name="emergency_contact">Emergency Contact</string>
     <string name="emergency_contact_name">Family or Friends</string>
     <string name="home_zone">Home Zone</string>
     <string name="home_zone_not_set">Not set</string>
-    <string name="notification_preferences">Notification Preferences</string>
-    <string name="flood_alerts">Report Status Alerts</string>
+    <string name="flood_alerts">Flood alerts and report notifications</string>
+    <string name="profile_read_failed">Could not load your profile. Retry before editing.</string>
+    <string name="profile_save_unconfirmed">Could not confirm your changes. Check your connection and try again.</string>
+    <string name="profile_name_sync_failed">Profile saved. Your account name has not synced yet.</string>
+    <string name="home_zone_saved_location">Saved location</string>
+    <string name="contact_number_invalid">Enter a phone number or leave it blank to clear it.</string>
     <string name="edit_profile">Edit Profile</string>
     <string name="change_password">Change Password</string>
     <string name="log_out">Log Out</string>
     <string name="profile_image_desc">Profile Image</string>
-    <string name="edit_icon_desc">Edit Icon</string>
-    <string name="back_button_desc">Back Button</string>
 
     <string name="detecting">Detecting…</string>
-    <string name="re_detect_location">Re-detect Location</string>
-    <string name="auto_detect_location">Auto Detect Location</string>
 
     <!-- Programmatic UI text -->
     <string name="severity_format">Severity %1$s</string>
     <string name="flood_level_passability_format">Level: %1$s | Passable: %2$s</string>
-    <string name="alert_severity_format">⚠ %1$s</string>
     <string name="sending">Sending…</string>
     <string name="reset_link_sent_format">We sent a password reset link to %1$s. Check your spam folder if you don\'t see it.</string>
     <string name="send_reset_link">Send Reset Link</string>
     <string name="signing_in">Signing in…</string>
-    <string name="login_to_dashboard">Login to Dashboard</string>
+    <string name="login_to_dashboard">Sign in</string>
     <string name="restoring_session">Restoring session…</string>
     <string name="creating_account">Creating account…</string>
     <string name="create_account">Create Account</string>
@@ -62,7 +56,9 @@
     <string name="data_unavailable">Data unavailable</string>
     <string name="status_unknown">UNKNOWN</string>
     <string name="no_active_alerts">No active alerts</string>
-    <string name="all_clear_no_incidents">All clear. No flood incidents reported.</string>
+    <string name="no_barangay_alerts">No active flood alerts issued by the barangay.</string>
+    <string name="verified_reports_unavailable">Unable to load verified reports. Tap Retry to try again.</string>
+    <string name="verified_reports_stale">Unable to refresh verified reports. Showing the last available results.</string>
     <string name="alerts_unavailable">Alerts unavailable</string>
     <string name="check_connection_try_again">Check your connection and try again.</string>
     <string name="vehicle_passability_format">%1$s: %2$s</string>
@@ -87,7 +83,6 @@
     <string name="home_zone_radius_invalid">Enter a radius from 250 to 10000 meters.</string>
     <string name="home_zone_outside_service_area">This location is far from the Sta. Ana service area. Save it anyway?</string>
     <string name="save_anyway">Save anyway</string>
-    <string name="saving">Saving…</string>
     <string name="retry">Retry</string>
     <string name="error_offline">You appear to be offline. Check your internet connection and try again.</string>
     <string name="error_timeout">The request took too long. Please try again.</string>

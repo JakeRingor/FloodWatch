@@ -1,0 +1,19 @@
+<resources>
+    <color name="home_dash_bg">#EFF4F9</color>
+    <color name="home_dash_card">#FFFFFF</color>
+    <color name="home_dash_border">#D9E4ED</color>
+    <color name="home_dash_ink">#102943</color>
+    <color name="home_dash_muted">#506780</color>
+    <color name="home_dash_accent">#006E76</color>
+    <color name="home_dash_soft">#E1F6F4</color>
+    <color name="home_dash_sky">#103D73</color>
+    <color name="home_dash_horizon">#1989AA</color>
+    <color name="home_dash_band">#103E62</color>
+    <color name="home_dash_far">#73BBD3</color>
+    <color name="home_dash_hill">#3394A6</color>
+    <color name="home_dash_bank">#156679</color>
+    <color name="home_dash_near">#0B4F64</color>
+    <color name="home_dash_water">#35ADC0</color>
+    <color name="home_dash_shine">#A1EBEB</color>
+    <color name="home_dash_window">#FFE5AA</color>
+</resources>

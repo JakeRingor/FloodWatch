@@ -18,7 +18,7 @@
             android:layout_width="match_parent"
             android:layout_height="220dp"
             android:layout_marginBottom="16dp"
-            android:background="#E8EEF5"
+            android:background="@color/home_dash_bg"
             android:contentDescription="@string/flood_report_photo"
             android:scaleType="centerCrop"
             android:visibility="gone" />
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:textColor="#B91C1C"
+            android:textColor="@color/alerts_warning"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -37,7 +37,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:textColor="#0F2040"
+            android:textColor="@color/home_dash_ink"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -46,15 +46,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:textColor="#334E68"
+            android:textColor="@color/home_dash_ink"
             android:textSize="14sp" />
 
         <TextView
-            android:id="@+id/reportDetailsDepth"
+            android:id="@+id/reportDetailsDepth" android:background="@drawable/fw_tile" android:padding="12dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:textColor="#334E68"
+            android:textColor="@color/home_dash_ink"
             android:textSize="14sp"
             android:visibility="gone" />
 
@@ -64,7 +64,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             android:lineSpacingMultiplier="1.25"
-            android:textColor="#526D82"
+            android:textColor="@color/home_dash_muted"
             android:textSize="14sp"
             android:visibility="gone" />
 
@@ -73,14 +73,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:textColor="#7890A6"
+            android:textColor="@color/home_dash_muted"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/reportDetailsDate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#7890A6"
+            android:textColor="@color/home_dash_muted"
             android:textSize="12sp" />
+        <TextView style="@style/HomeDashText.Caption" android:text="@string/res_estimate" android:layout_marginTop="14dp" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

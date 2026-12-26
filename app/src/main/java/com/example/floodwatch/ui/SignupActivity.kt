@@ -20,7 +20,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.graphics.toColorInt
 import androidx.lifecycle.lifecycleScope
 import com.example.floodwatch.databinding.ActivitySignupBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -212,7 +211,7 @@ class SignupActivity : AppCompatActivity() {
 
         override fun updateDrawState(drawState: TextPaint) {
             super.updateDrawState(drawState)
-            drawState.color = "#2563EB".toColorInt()
+            drawState.color = this@SignupActivity.getColor(R.color.home_dash_accent)
             drawState.isUnderlineText = true
             drawState.isFakeBoldText = true
         }

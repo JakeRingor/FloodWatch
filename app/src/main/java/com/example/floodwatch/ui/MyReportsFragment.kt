@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -48,7 +47,7 @@ enum class ReportStatusFilter(val patterns: List<String>) {
 class MyReportsFragment : Fragment() {
     private var recyclerView: RecyclerView? = null
     private var emptyView: TextView? = null
-    private var loadingView: ProgressBar? = null
+    private var loadingView: View? = null
     private var loadMoreButton: MaterialButton? = null
     private var refreshButton: MaterialButton? = null
     private lateinit var adapter: FloodReportAdapter
@@ -105,7 +104,9 @@ class MyReportsFragment : Fragment() {
     }
 
     private fun renderState(state: MyReportsUiState) {
-        loadingView?.visibility = if (state.loading) View.VISIBLE else View.GONE
+        loadingView?.visibility = if (state.loading && state.reports.isEmpty()) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.moreLoading)?.visibility =
+            if (state.loading && state.reports.isNotEmpty()) View.VISIBLE else View.GONE
         refreshButton?.isEnabled = !state.loading
         loadMoreButton?.isEnabled = !state.loading
         loadMoreButton?.visibility = if (!state.loading && state.hasMore) View.VISIBLE else View.GONE

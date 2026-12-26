@@ -5,7 +5,10 @@ import com.example.floodwatch.data.SupabaseClient
 import com.example.floodwatch.data.UserProfile
 import com.example.floodwatch.data.ProfileRepository
 import com.example.floodwatch.notification.PushNotificationManager
+import com.example.floodwatch.notification.PushNotificationManager.PREF_FLOOD_ALERTS
+import com.example.floodwatch.notification.PushNotificationManager.PROFILE_PREFS
 import com.example.floodwatch.R
+import com.example.floodwatch.core.AppAppearance
 import com.example.floodwatch.util.HomeZoneUtils
 
 import android.Manifest
@@ -27,10 +30,10 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
-import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.core.content.edit
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.example.floodwatch.databinding.FragmentProfileBinding
@@ -41,7 +44,6 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
@@ -59,13 +61,25 @@ class ProfileFragment : Fragment() {
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
     private var currentProfile: UserProfile? = null
-    private var submittedCount = 0
-    private var verifiedCount = 0
+    private var residentId: String? = null
+    private var loadingProfile = false
+    private var uploadingPhoto = false
     private var lastStatisticsLoadAt = 0L
+
+    private var pickerOwner: String? = null
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("photo_picker_owner", pickerOwner)
+    }
 
     private val profilePhotoPicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) uploadProfilePhoto(uri) }
+    ) { uri ->
+        val expected = pickerOwner
+        pickerOwner = null
+        if (uri != null && expected != null && _binding != null) uploadProfilePhoto(uri, expected)
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -90,10 +104,19 @@ class ProfileFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        pickerOwner = savedInstanceState?.getString("photo_picker_owner")
         binding.profileImage.setOnClickListener { chooseProfilePhoto() }
         binding.profileEditButton.setOnClickListener { chooseProfilePhoto() }
-        binding.editProfile.setOnClickListener { showEditProfileDialog() }
+        binding.editProfile.setOnClickListener { withLoadedProfile { showEditProfileDialog() } }
         binding.changePassword.setOnClickListener { confirmPasswordReset() }
+        binding.appearanceValue.setText(AppAppearance.current(requireContext()).label)
+        binding.appearanceRow.setOnClickListener { showAppearancePicker() }
+        binding.resHistory.setOnClickListener { ResidentTools.history(requireContext()) }
+        binding.resHelp.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.res_help)
+                .setMessage(R.string.res_faq).setPositiveButton(android.R.string.ok, null).show()
+        }
+        binding.resVersion.text = getString(R.string.res_version, com.example.floodwatch.BuildConfig.VERSION_NAME)
         binding.logoutBtn.setOnClickListener { confirmLogout() }
         binding.submittedReportsCard.setOnClickListener {
             (activity as? HomeActivity)?.openMyReports(verifiedOnly = false)
@@ -101,16 +124,50 @@ class ProfileFragment : Fragment() {
         binding.verifiedReportsCard.setOnClickListener {
             (activity as? HomeActivity)?.openMyReports(verifiedOnly = true)
         }
-        binding.emergencyContactRow.setOnClickListener { showEmergencyContactActions() }
-        binding.homeZoneRow.setOnClickListener { showHomeZoneActions() }
+        binding.emergencyContactRow.setOnClickListener {
+            if (isCurrentResident()) showEmergencyContactActions()
+        }
+        binding.homeZoneRow.setOnClickListener { withLoadedProfile { showHomeZoneActions() } }
 
-        setupNotificationPreferences()
-        loadProfileAndStatistics()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val resident = (requireActivity() as HomeActivity).awaitResidentId()
+            SupabaseClient.client.auth.awaitInitialization()
+            if (SupabaseClient.client.auth.currentUserOrNull()?.id != resident) return@launch
+            residentId = resident
+            setupNotificationPreferences()
+            loadProfileAndStatistics()
+        }
+    }
+
+    private fun showAppearancePicker() {
+        val context = requireContext()
+        val options = AppAppearance.entries
+        val current = AppAppearance.current(context)
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.fw_appearance)
+            .setSingleChoiceItems(options.map { getString(it.label) }.toTypedArray(), current.ordinal) { dialog, index ->
+                dialog.dismiss()
+                val choice = options[index]
+                binding.appearanceValue.setText(choice.label)
+                if (choice != current) choice.select(context)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onResume() {
         super.onResume()
-        if (_binding != null) loadReportStatistics()
+        if (_binding != null && isCurrentResident()) loadReportStatistics()
+    }
+
+    private fun isCurrentResident(): Boolean =
+        residentId != null && residentId == SupabaseClient.client.auth.currentUserOrNull()?.id
+
+    private fun withLoadedProfile(action: () -> Unit) {
+        if (!isCurrentResident()) return
+        // Never turn a failed or pending read into blank phone/address updates.
+        if (currentProfile?.id == residentId) action()
+        else loadProfileAndStatistics()
     }
 
     private fun loadProfileAndStatistics() {
@@ -120,34 +177,43 @@ class ProfileFragment : Fragment() {
             return
         }
 
+        // A returning photo picker can show the same spinner during session restore.
+        if (user.id != residentId || loadingProfile) return
+        currentProfile = null
         binding.textViewUserEmail.text = user.email.orEmpty()
         binding.textViewUserName.text = user.userMetadata
             ?.get("full_name")?.jsonPrimitive?.contentOrNull
             ?.takeIf { it.isNotBlank() } ?: getString(R.string.profile_name_placeholder)
-        binding.textViewHomeZoneValue.setText(R.string.home_zone_not_set)
+        binding.textViewHomeZoneValue.setText(R.string.value_unavailable)
 
         val remoteAvatar = user.userMetadata
             ?.get("avatar_url")?.jsonPrimitive?.contentOrNull
         if (!remoteAvatar.isNullOrBlank()) displayProfilePhoto(remoteAvatar)
         else loadSavedProfilePhoto()
 
-        binding.profileLoading.visibility = View.VISIBLE
+        loadingProfile = true
+        binding.profileLoading.isVisible = true
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                currentProfile = ProfileRepository.load(user.id)
+                val loaded = ProfileRepository.load(user.id)
+                if (!isCurrentResident()) return@launch
+                currentProfile = loaded
                 currentProfile?.fullName?.takeIf { it.isNotBlank() }?.let {
                     if (_binding != null) binding.textViewUserName.text = it
                 }
                 if (_binding != null) renderHomeZone()
-                currentProfile?.profileImageUrl?.takeIf { it.isNotBlank() }?.let {
+                // Auth and the row usually point to the same version. Keep the first
+                // request (including an in-flight signature); never cache a signed URL.
+                loaded.profileImageUrl?.takeIf { it.isNotBlank() && it != remoteAvatar }?.let {
                     if (_binding != null) displayProfilePhoto(it)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                showRetryMessage("Unable to refresh profile") { loadProfileAndStatistics() }
+                showRetryMessage(getString(R.string.profile_read_failed)) { loadProfileAndStatistics() }
             } finally {
-                if (_binding != null) binding.profileLoading.visibility = View.GONE
+                loadingProfile = false
+                _binding?.profileLoading?.isVisible = uploadingPhoto
             }
         }
 
@@ -155,30 +221,28 @@ class ProfileFragment : Fragment() {
         loadEmergencyContact()
     }
 
-    private fun loadReportStatistics() {
+    private fun loadReportStatistics(retry: Boolean = false) {
+        val userId = residentId ?: return
+        if (!isCurrentResident()) return
         val now = SystemClock.elapsedRealtime()
-        if (now - lastStatisticsLoadAt < 1_000L) return
+        // Coalesce onResume and initial load, never a user-requested retry.
+        if (!retry && lastStatisticsLoadAt != 0L && now - lastStatisticsLoadAt < 1_000L) return
         lastStatisticsLoadAt = now
-        val userId = SupabaseClient.client.auth.currentUserOrNull()?.id
-            ?: SupabaseClient.client.auth.currentSessionOrNull()?.user?.id
-            ?: return
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val statistics = ProfileRepository.reportStatistics(userId)
-                submittedCount = statistics.submitted
-                verifiedCount = statistics.verified
-                if (_binding != null) {
+                if (_binding != null && isCurrentResident()) {
                     val numberFormat = NumberFormat.getIntegerInstance()
-                    binding.textViewReportsSubmittedCount.text = numberFormat.format(submittedCount)
-                    binding.textViewVerifiedCount.text = numberFormat.format(verifiedCount)
+                    binding.textViewReportsSubmittedCount.text = numberFormat.format(statistics.submitted)
+                    binding.textViewVerifiedCount.text = numberFormat.format(statistics.verified)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (_binding != null) {
+                if (_binding != null && isCurrentResident()) {
                     binding.textViewReportsSubmittedCount.text = "--"
                     binding.textViewVerifiedCount.text = "--"
-                    showRetryMessage("Unable to load report statistics") { loadReportStatistics() }
+                    showRetryMessage("Unable to load report statistics") { loadReportStatistics(retry = true) }
                 }
             }
         }
@@ -188,11 +252,10 @@ class ProfileFragment : Fragment() {
         val prefs = profilePreferences()
         val enabled = prefs.getBoolean(PREF_FLOOD_ALERTS, true)
         binding.switchFloodAlerts.isChecked = enabled
-        PushNotificationManager.setCurrentDeviceEnabled(requireContext(), enabled)
 
         binding.switchFloodAlerts.setOnCheckedChangeListener { _, enabled ->
             prefs.edit { putBoolean(PREF_FLOOD_ALERTS, enabled) }
-            PushNotificationManager.setCurrentDeviceEnabled(requireContext(), enabled)
+            PushNotificationManager.syncCurrentDevice(requireContext())
             if (enabled) requestNotificationPermissionIfNeeded()
         }
     }
@@ -227,7 +290,7 @@ class ProfileFragment : Fragment() {
         container.addView(addressInput)
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Edit Profile").setView(container)
+            .setTitle("Edit Profile").setView(android.widget.ScrollView(requireContext()).apply { addView(container) })
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -241,38 +304,46 @@ class ProfileFragment : Fragment() {
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
-                        ProfileRepository.updateBasic(
+                        if (!isCurrentResident() || user.id != residentId) return@launch
+                        val saved = ProfileRepository.updateBasic(
                             user.id,
                             name,
                             phone.ifBlank { null },
                             address.ifBlank { null }
                         )
-                        currentProfile = currentProfile?.copy(
-                            fullName = name,
-                            phoneNumber = phone.ifBlank { null },
-                            address = address.ifBlank { null }
-                        ) ?: UserProfile(
-                            id = user.id,
-                            fullName = name,
-                            phoneNumber = phone.ifBlank { null },
-                            address = address.ifBlank { null }
-                        )
-                        if (_binding != null) {
-                            binding.textViewUserName.text = name
-                            renderHomeZone()
-                        }
+                        if (!isCurrentResident() || _binding == null) return@launch
+                        currentProfile = saved
+                        binding.textViewUserName.text = saved.fullName
+                        renderHomeZone()
+                        val synced = syncProfileName(saved)
                         dialog.dismiss()
-                        Toast.makeText(requireContext(), "Profile updated", Toast.LENGTH_SHORT).show()
+                        if (synced) Toast.makeText(requireContext(), "Profile updated", Toast.LENGTH_SHORT).show()
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (error: Exception) {
+                    } catch (_: Exception) {
                         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                        Toast.makeText(requireContext(), "Could not update profile: ${error.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(requireContext(), R.string.profile_save_unconfirmed, Toast.LENGTH_LONG).show()
                     }
                 }
             }
         }
         dialog.show()
+    }
+
+    private suspend fun syncProfileName(saved: UserProfile): Boolean {
+        val name = saved.fullName ?: return false
+        if (!isCurrentResident() || saved.id != residentId || currentProfile?.fullName != name) return false
+        return try {
+            ProfileRepository.syncDisplayName(saved.id, name)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            showRetryMessage(getString(R.string.profile_name_sync_failed)) {
+                viewLifecycleOwner.lifecycleScope.launch { syncProfileName(saved) }
+            }
+            false
+        }
     }
 
     private fun confirmPasswordReset() {
@@ -340,19 +411,29 @@ class ProfileFragment : Fragment() {
         }
         container.addView(nameInput)
         container.addView(phoneInput)
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Edit Emergency Contact").setView(container)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Edit Emergency Contact").setView(android.widget.ScrollView(requireContext()).apply { addView(container) })
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (!isCurrentResident()) return@setOnClickListener
                 val name = nameInput.text.toString().trim().ifBlank { DEFAULT_EMERGENCY_NAME }
                 val phone = phoneInput.text.toString().trim()
+                if (phone.isNotEmpty() && phone.none { it.isDigit() }) {
+                    phoneInput.error = getString(R.string.contact_number_invalid)
+                    return@setOnClickListener
+                }
                 profilePreferences().edit {
                     putString(PREF_EMERGENCY_NAME, name)
                     putString(PREF_EMERGENCY_PHONE, phone)
                 }
                 loadEmergencyContact()
+                dialog.dismiss()
                 Toast.makeText(requireContext(), "Emergency contact saved", Toast.LENGTH_SHORT).show()
-            }.show()
+            }
+        }
+        dialog.show()
     }
 
     private fun loadEmergencyContact() {
@@ -491,31 +572,9 @@ class ProfileFragment : Fragment() {
         label: String,
         radiusMeters: Int
     ) {
-        val userId = SupabaseClient.client.auth.currentUserOrNull()?.id ?: return
         val radius = HomeZoneUtils.normalizeRadius(radiusMeters)
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                ProfileRepository.saveHomeZone(userId, latitude, longitude, label, radius)
-                currentProfile = (currentProfile ?: UserProfile(id = userId)).copy(
-                    homeZoneLabel = label,
-                    homeLatitude = latitude,
-                    homeLongitude = longitude,
-                    homeRadiusMeters = radius,
-                    homeZoneEnabled = true
-                )
-                if (_binding != null) {
-                    renderHomeZone()
-                    Toast.makeText(requireContext(), R.string.home_zone_saved, Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (_binding != null) Toast.makeText(
-                    requireContext(),
-                    R.string.home_zone_save_failed,
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+        updateHomeZone(R.string.home_zone_saved) { userId ->
+            ProfileRepository.saveHomeZone(userId, latitude, longitude, label, radius)
         }
     }
 
@@ -530,9 +589,20 @@ class ProfileFragment : Fragment() {
                 )
             )
         }
+        val form = dialogForm()
+        form.addView(android.widget.TextView(requireContext()).apply { setText(R.string.res_radius) })
+        form.addView(input)
+        val options = com.google.android.material.chip.ChipGroup(requireContext())
+        for (meters in listOf(250, 500, 1000, 2000)) {
+            options.addView(com.google.android.material.chip.Chip(requireContext()).apply {
+                text = getString(R.string.radius_label_meters, meters)
+                setOnClickListener { input.setText(getString(R.string.radius_input_meters, meters)) }
+            })
+        }
+        form.addView(options)
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.home_zone_radius_title)
-            .setView(input)
+            .setView(android.widget.ScrollView(requireContext()).apply { addView(form) })
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, null)
             .create()
@@ -559,20 +629,23 @@ class ProfileFragment : Fragment() {
     }
 
     private fun clearHomeZone() {
-        val userId = SupabaseClient.client.auth.currentUserOrNull()?.id ?: return
+        updateHomeZone(R.string.home_zone_cleared, ProfileRepository::clearHomeZone)
+    }
+
+    private fun updateHomeZone(
+        @androidx.annotation.StringRes success: Int,
+        update: suspend (String) -> UserProfile
+    ) {
+        val userId = currentProfile?.id ?: return
+        if (!isCurrentResident() || residentId != userId || _binding?.homeZoneRow?.isEnabled != true) return
+        binding.homeZoneRow.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                ProfileRepository.clearHomeZone(userId)
-                currentProfile = currentProfile?.copy(
-                    homeZoneLabel = null,
-                    homeLatitude = null,
-                    homeLongitude = null,
-                    homeZoneEnabled = false
-                )
-                if (_binding != null) {
-                    renderHomeZone()
-                    Toast.makeText(requireContext(), R.string.home_zone_cleared, Toast.LENGTH_SHORT).show()
-                }
+                val saved = update(userId)
+                if (!isCurrentResident() || _binding == null) return@launch
+                currentProfile = saved
+                renderHomeZone()
+                Toast.makeText(requireContext(), success, Toast.LENGTH_SHORT).show()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -581,24 +654,24 @@ class ProfileFragment : Fragment() {
                     R.string.home_zone_save_failed,
                     Toast.LENGTH_LONG
                 ).show()
+            } finally {
+                _binding?.homeZoneRow?.isEnabled = true
             }
         }
     }
 
     private fun renderHomeZone() {
         val profile = currentProfile
-        val label = profile?.homeZoneLabel?.takeIf { it.isNotBlank() }
-            ?: profile?.address?.takeIf { it.isNotBlank() }
-        val radius = profile?.homeRadiusMeters
-        binding.textViewHomeZoneValue.text = if (
-            profile?.homeZoneEnabled == true && label != null && radius != null
-        ) {
+        val radius = HomeZoneUtils.activeRadiusMeters(profile)
+        binding.textViewHomeZoneValue.text = if (radius != null) {
+            val label = profile?.homeZoneLabel?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.home_zone_saved_location)
             val kilometers = NumberFormat.getNumberInstance().apply {
                 maximumFractionDigits = 2
             }.format(radius / 1_000.0)
             getString(R.string.home_zone_value_format, label, kilometers)
         } else {
-            label ?: getString(R.string.home_zone_not_set)
+            getString(R.string.home_zone_not_set)
         }
     }
 
@@ -631,12 +704,13 @@ class ProfileFragment : Fragment() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
-                .setTextColor("#D32F2F".toColorInt())
+                .setTextColor(requireContext().getColor(R.color.alerts_warning))
         }
         dialog.show()
     }
 
     private fun performLogout() {
+        (activity as? HomeActivity)?.thumbnails?.clear()
         binding.logoutBtn.isEnabled = false
         binding.logoutBtn.setText(R.string.signing_out)
         viewLifecycleOwner.lifecycleScope.launch {
@@ -648,6 +722,7 @@ class ProfileFragment : Fragment() {
             } catch (_: Exception) {
                 // A network failure must not leave a persistent local session behind.
                 runCatching { SupabaseClient.client.auth.clearSession() }
+                    .onFailure { android.util.Log.w("FloodWatch", "Could not clear local session on sign out") }
             }
             if (!isAdded) return@launch
             startActivity(Intent(requireContext(), LoginActivity::class.java).apply {
@@ -658,11 +733,20 @@ class ProfileFragment : Fragment() {
         }
     }
 
-    private fun chooseProfilePhoto() = profilePhotoPicker.launch(
-        arrayOf("image/jpeg", "image/png", "image/webp")
-    )
+    private fun chooseProfilePhoto() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val resident = (requireActivity() as HomeActivity).awaitResidentId()
+            SupabaseClient.client.auth.awaitInitialization()
+            if (SupabaseClient.client.auth.currentUserOrNull()?.id != resident) {
+                showRetryMessage("Session unavailable. Check your connection or sign in again.") { chooseProfilePhoto() }
+                return@launch
+            }
+            pickerOwner = resident
+            profilePhotoPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+        }
+    }
 
-    private fun uploadProfilePhoto(uri: Uri) {
+    private fun uploadProfilePhoto(uri: Uri, expected: String) {
         val resolver = requireContext().contentResolver
         val mimeType = resolver.getType(uri).orEmpty().lowercase()
         val extension = when (mimeType) {
@@ -689,22 +773,28 @@ class ProfileFragment : Fragment() {
         try {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: SecurityException) { }
-        val user = SupabaseClient.client.auth.currentUserOrNull()
-        if (user == null) {
-            Toast.makeText(requireContext(), "Please sign in again", Toast.LENGTH_SHORT).show()
-            return
-        }
         setPhotoLoading(true)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("Unable to read selected image")
+                val resident = (requireActivity() as HomeActivity).awaitResidentId()
+                val auth = SupabaseClient.client.auth
+                auth.awaitInitialization()
+                val user = auth.currentUserOrNull()
+                if (resident != expected || user?.id != expected || user.emailConfirmedAt == null) {
+                    showRetryMessage("Session unavailable. Check your connection or sign in again.") { chooseProfilePhoto() }
+                    return@launch
+                }
+                val bytes = withContext(Dispatchers.IO) {
+                    resolver.openInputStream(uri)?.use { it.readBytes() }
+                } ?: throw IllegalStateException("Unable to read selected image")
+                if (auth.currentUserOrNull()?.id != expected) return@launch
                 val path = "${user.id}/avatar.$extension"
                 val bucket = SupabaseClient.client.storage.from(PROFILE_BUCKET)
                 bucket.upload(path, bytes) {
                     upsert = true
                     contentType = ContentType.parse(mimeType)
                 }
+                if (auth.currentUserOrNull()?.id != expected) return@launch
                 val avatarUrl = bucket.publicUrl(path) + "?v=${System.currentTimeMillis()}"
                 SupabaseClient.client.auth.updateUser { data { put("avatar_url", avatarUrl) } }
                 SupabaseClient.client.from("user_profiles").update({
@@ -712,6 +802,7 @@ class ProfileFragment : Fragment() {
                 }) {
                     filter { eq("id", user.id) }
                 }
+                if (auth.currentUserOrNull()?.id != expected) return@launch
                 currentProfile = currentProfile?.copy(profileImageUrl = avatarUrl)
                 profilePreferences().edit { putString(PROFILE_PHOTO_URI, uri.toString()) }
                 if (_binding != null) {
@@ -731,7 +822,8 @@ class ProfileFragment : Fragment() {
     }
 
     private fun setPhotoLoading(loading: Boolean) {
-        binding.profileLoading.visibility = if (loading) View.VISIBLE else View.GONE
+        uploadingPhoto = loading
+        binding.profileLoading.isVisible = loading || loadingProfile
         binding.profileEditButton.isEnabled = !loading
         binding.profileImage.isEnabled = !loading
         binding.profileImage.alpha = if (loading) 0.6f else 1f
@@ -744,6 +836,13 @@ class ProfileFragment : Fragment() {
 
     private fun displayProfilePhoto(source: Any) {
         if (_binding == null) return
+        if (source is String) {
+            ResidentImage.load(binding.profileImage, source, PROFILE_BUCKET, ResidentThumbnails.Kind.AVATAR) {
+                circleCrop().placeholder(R.drawable.ic_boy).error(R.drawable.ic_boy)
+            }
+            return
+        }
+        ResidentImage.clear(binding.profileImage)
         Glide.with(this).load(source).circleCrop()
             .placeholder(R.drawable.ic_boy).error(R.drawable.ic_boy).into(binding.profileImage)
     }
@@ -762,49 +861,32 @@ class ProfileFragment : Fragment() {
 
     private fun dialogInput(hintText: String) = EditText(requireContext()).apply {
         hint = hintText
-        setTextColor("#0F2040".toColorInt())
-        setHintTextColor("#7890A6".toColorInt())
-        backgroundTintList = android.content.res.ColorStateList.valueOf(
-            "#2563EB".toColorInt()
-        )
+        setTextColor(context.getColor(R.color.home_dash_ink))
+        setHintTextColor(context.getColor(R.color.home_dash_muted))
+        val dp = resources.displayMetrics.density
+        setBackgroundResource(R.drawable.fw_tile)
+        setPadding((14*dp).toInt(), (14*dp).toInt(), (14*dp).toInt(), (14*dp).toInt())
         setSingleLine(true)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        )
+        ).apply { topMargin = (10 * dp).toInt() }
     }
 
     private fun profilePreferences(): android.content.SharedPreferences {
-        val userId = SupabaseClient.client.auth.currentUserOrNull()?.id
-            ?: SupabaseClient.client.auth.currentSessionOrNull()?.user?.id
-            ?: "guest"
+        val userId = checkNotNull(residentId)
         val scopedPreferences = requireContext().getSharedPreferences(
             "${PROFILE_PREFS}_$userId",
             0
         )
 
-        // Move preferences saved by older builds to the account that is currently
-        // signed in. Future accounts receive their own isolated preference file.
+        // Preserve the legacy opt-out. An unscoped contact or photo has no proven
+        // owner: never expose it to the next account, and don't delete the original.
         val legacyPreferences = requireContext().getSharedPreferences(PROFILE_PREFS, 0)
-        if (scopedPreferences.all.isEmpty() && legacyPreferences.all.isNotEmpty()) {
+        if (scopedPreferences.all.isEmpty() && legacyPreferences.contains(PREF_FLOOD_ALERTS)) {
             scopedPreferences.edit {
-                putString(
-                    PROFILE_PHOTO_URI,
-                    legacyPreferences.getString(PROFILE_PHOTO_URI, null)
-                )
-                putBoolean(
-                    PREF_FLOOD_ALERTS,
-                    legacyPreferences.getBoolean(PREF_FLOOD_ALERTS, true)
-                )
-                putString(
-                    PREF_EMERGENCY_NAME,
-                    legacyPreferences.getString(PREF_EMERGENCY_NAME, DEFAULT_EMERGENCY_NAME)
-                )
-                putString(
-                    PREF_EMERGENCY_PHONE,
-                    legacyPreferences.getString(PREF_EMERGENCY_PHONE, "")
-                )
+                putBoolean(PREF_FLOOD_ALERTS, legacyPreferences.getBoolean(PREF_FLOOD_ALERTS, true))
             }
-            legacyPreferences.edit { clear() }
+            legacyPreferences.edit { remove(PREF_FLOOD_ALERTS) }
         }
         return scopedPreferences
     }
@@ -818,6 +900,7 @@ class ProfileFragment : Fragment() {
         if (!isAdded) return
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { SupabaseClient.client.auth.clearSession() }
+                .onFailure { android.util.Log.w("FloodWatch", "Could not clear local session") }
             startActivity(Intent(requireContext(), LoginActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             })
@@ -837,15 +920,19 @@ class ProfileFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        _binding?.profileImage?.let(ResidentImage::clear)
+        currentProfile = null
+        residentId = null
+        loadingProfile = false
+        uploadingPhoto = false
+        lastStatisticsLoadAt = 0L
         _binding = null
         super.onDestroyView()
     }
 
     companion object {
-        private const val PROFILE_PREFS = "profile_preferences"
         private const val PROFILE_PHOTO_URI = "profile_photo_uri"
         private const val PROFILE_BUCKET = "profile-images"
-        private const val PREF_FLOOD_ALERTS = "notify_flood_alerts"
         private const val PREF_EMERGENCY_NAME = "emergency_contact_name"
         private const val PREF_EMERGENCY_PHONE = "emergency_contact_phone"
         private const val DEFAULT_EMERGENCY_NAME = "Family or Friends"

@@ -1,0 +1,17 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/colorControlHighlight">
+    <item>
+        <selector>
+            <item android:state_checked="true">
+                <layer-list>
+                    <item android:width="34dp" android:height="3dp" android:gravity="top|center_horizontal">
+                        <shape>
+                            <solid android:color="@color/home_dash_accent" />
+                            <corners android:radius="2dp" />
+                        </shape>
+                    </item>
+                </layer-list>
+            </item>
+            <item android:drawable="@android:color/transparent" />
+        </selector>
+    </item>
+</ripple>

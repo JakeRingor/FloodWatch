@@ -3,6 +3,7 @@ package com.example.floodwatch.notification
 import com.example.floodwatch.data.SupabaseClient
 import com.example.floodwatch.R
 import com.example.floodwatch.ui.HomeActivity
+import com.example.floodwatch.ui.ResidentTools
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -25,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.resume
@@ -34,20 +37,24 @@ private data class DevicePushToken(
     val token: String,
     @SerialName("user_id") val userId: String,
     val platform: String = "android",
-    val enabled: Boolean = true
+    val enabled: Boolean
 )
 
 object PushNotificationManager {
+    private val delivery = ReportStatusDelivery()
+    private val tokenWrites = Mutex()
+    @Volatile private var registeredUser: String? = null
+    @Volatile private var signingOut = false
+
     const val NEW_REPORT_CHANNEL_ID = "new_flood_reports"
     const val ADMIN_ALERT_CHANNEL_ID = "admin_flood_alerts"
     const val REPORT_STATUS_CHANNEL_ID = "report_status_updates"
 
-    private const val PUSH_PREFS = "push_notification_preferences"
-    private const val PREF_FLOOD_ALERTS = "notify_flood_alerts"
+    internal const val PROFILE_PREFS = "profile_preferences"
+    internal const val PREF_FLOOD_ALERTS = "notify_flood_alerts"
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun createNotificationChannels(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
@@ -78,57 +85,77 @@ object PushNotificationManager {
         )
     }
 
+    private fun currentResident(): String? =
+        SupabaseClient.client.auth.currentUserOrNull()?.takeIf { it.emailConfirmedAt != null }?.id
+
+    private fun enabled(context: Context, id: String): Boolean {
+        val prefs = context.getSharedPreferences("${PROFILE_PREFS}_$id", Context.MODE_PRIVATE)
+        // Mirror Profile's legacy migration without moving unrelated data here.
+        if (prefs.all.isEmpty()) {
+            return context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PREF_FLOOD_ALERTS, true)
+        }
+        return prefs.getBoolean(PREF_FLOOD_ALERTS, true)
+    }
+
+    internal fun notificationsEnabled(context: Context): Boolean =
+        !signingOut && currentResident()?.let { enabled(context, it) } == true
+
     fun syncCurrentDevice(context: Context) {
-        val enabled = context.getSharedPreferences(PUSH_PREFS, Context.MODE_PRIVATE)
-            .getBoolean(PREF_FLOOD_ALERTS, true)
-        getTokenAndRegister(context.applicationContext, enabled)
-    }
-
-    fun setCurrentDeviceEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PUSH_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(PREF_FLOOD_ALERTS, enabled)
-            .apply()
-        getTokenAndRegister(context.applicationContext, enabled)
-    }
-
-    fun registerRefreshedToken(context: Context, token: String) {
-        val enabled = context.getSharedPreferences(PUSH_PREFS, Context.MODE_PRIVATE)
-            .getBoolean(PREF_FLOOD_ALERTS, true)
-        registerToken(token, enabled)
-    }
-
-    private fun getTokenAndRegister(context: Context, enabled: Boolean) {
-        if (FirebaseApp.getApps(context).isEmpty()) return
+        val owner = currentResident() ?: return
+        signingOut = false
+        if (!enabled(context, owner)) registeredUser = null
+        val app = context.applicationContext
+        if (FirebaseApp.getApps(app).isEmpty()) return
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-            registerToken(token, enabled)
+            if (owner == currentResident()) registerRefreshedToken(app, token)
         }
     }
 
-    private fun registerToken(token: String, enabled: Boolean) {
+    fun registerRefreshedToken(context: Context, token: String) {
         applicationScope.launch {
             runCatching {
                 SupabaseClient.client.auth.awaitInitialization()
-                val userId = SupabaseClient.client.auth.currentUserOrNull()?.id ?: return@runCatching
-                SupabaseClient.client.from("device_push_tokens").upsert(
-                    DevicePushToken(token = token, userId = userId, enabled = enabled)
-                )
+                val userId = currentResident() ?: return@runCatching
+                tokenWrites.withLock {
+                    if (signingOut || userId != currentResident()) return@withLock
+                    val enabled = enabled(context, userId)
+                    SupabaseClient.client.from("device_push_tokens").upsert(
+                        DevicePushToken(token = token, userId = userId, enabled = enabled)
+                    )
+                    registeredUser = userId.takeIf { enabled && !signingOut && it == currentResident() }
+                }
+            }.onFailure {
+                if (it is CancellationException) throw it
+                android.util.Log.w("FloodWatch", "Could not register push notifications")
             }
         }
     }
 
     suspend fun unregisterCurrentDevice(context: Context) {
+        beginLogout(context)
         if (FirebaseApp.getApps(context).isEmpty()) return
         val token = currentToken() ?: return
         try {
-            SupabaseClient.client.from("device_push_tokens").delete {
-                filter { eq("token", token) }
+            tokenWrites.withLock {
+                SupabaseClient.client.from("device_push_tokens").delete {
+                    filter { eq("token", token) }
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // Logout must still succeed if token cleanup is temporarily offline.
         }
+    }
+
+    @Synchronized private fun beginLogout(context: Context) {
+        signingOut = true
+        registeredUser = null
+        // Remove private addresses, not public barangay warnings or saved history.
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications.filter { it.notification.channelId == REPORT_STATUS_CHANNEL_ID }
+            .forEach { manager.cancel(it.tag, it.id) }
     }
 
     private suspend fun currentToken(): String? = suspendCancellableCoroutine { continuation ->
@@ -139,20 +166,29 @@ object PushNotificationManager {
         }
     }
 
-    fun showIncomingReportNotification(
+    @Synchronized fun showIncomingReportNotification(
         context: Context,
         title: String,
         body: String,
         reportId: String?,
-        channelId: String = NEW_REPORT_CHANNEL_ID
+        channelId: String = NEW_REPORT_CHANNEL_ID,
+        status: String? = null,
+        fromRealtime: Boolean = false
     ) {
-        val enabled = context.getSharedPreferences(PUSH_PREFS, Context.MODE_PRIVATE)
-            .getBoolean(PREF_FLOOD_ALERTS, true)
-        if (!enabled) return
+        val owner = currentResident() ?: return
+        if (signingOut || !enabled(context, owner)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
+
+        val key = reportId?.takeIf { it.isNotBlank() }?.let { "$channelId:$it" }
+        val state = status?.uppercase()
+        // Background FCM can go straight to the system tray, so save Realtime history too.
+        ResidentTools.record(context, title, body, key, state)
+        if (fromRealtime && !delivery.useLocal(state.orEmpty(), registeredUser == owner)) return
+        if (key != null && !delivery.acceptPush("$owner:$key", state.orEmpty(),
+                android.os.SystemClock.elapsedRealtime())) return
 
         createNotificationChannels(context)
         val intent = Intent(context, HomeActivity::class.java).apply {
@@ -174,7 +210,6 @@ object PushNotificationManager {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
-        NotificationManagerCompat.from(context)
-            .notify(reportId?.hashCode() ?: body.hashCode(), notification)
+        NotificationManagerCompat.from(context).notify(key, if (key == null) body.hashCode() else 0, notification)
     }
 }

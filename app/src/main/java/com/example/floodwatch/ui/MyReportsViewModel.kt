@@ -11,6 +11,8 @@ import com.example.floodwatch.util.UiError
 import com.example.floodwatch.util.toUiError
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 data class MyReportsUiState(
@@ -28,7 +30,7 @@ enum class ReportEvent { WITHDRAWN, WITHDRAW_REJECTED }
 class MyReportsViewModel : ViewModel() {
     private val _state = MutableLiveData(MyReportsUiState())
     val state: LiveData<MyReportsUiState> = _state
-    private var nextOffset = 0L
+    private var pageRequest: Job? = null
 
     fun initialize(filter: ReportStatusFilter) {
         if (_state.value?.reports?.isNotEmpty() == true || _state.value?.loading == true) return
@@ -37,6 +39,8 @@ class MyReportsViewModel : ViewModel() {
 
     fun setFilter(filter: ReportStatusFilter) {
         if (_state.value?.filter == filter && _state.value?.reports?.isNotEmpty() == true) return
+        // A slow page for the previous filter must not replace the selected list.
+        pageRequest?.cancel()
         _state.value = MyReportsUiState(filter = filter)
         load(reset = true)
     }
@@ -53,8 +57,9 @@ class MyReportsViewModel : ViewModel() {
             _state.value = oldState.copy(error = UiError.UNAUTHORIZED)
             return
         }
-        if (reset) nextOffset = 0
-        viewModelScope.launch {
+        // A failed refresh restores oldState, so the next page must follow its rows.
+        val offset = if (reset) 0L else oldState.reports.size.toLong()
+        pageRequest = viewModelScope.launch {
             _state.value = oldState.copy(
                 reports = if (reset) emptyList() else oldState.reports,
                 loading = true,
@@ -65,10 +70,10 @@ class MyReportsViewModel : ViewModel() {
                 val page = FloodRepository.userReports(
                     userId = userId,
                     statusPatterns = oldState.filter.patterns,
-                    offset = nextOffset,
+                    offset = offset,
                     pageSize = PAGE_SIZE
                 )
-                nextOffset += page.size
+                ensureActive()
                 val reports = if (reset) page else oldState.reports + page
                 _state.value = oldState.copy(
                     reports = reports,
@@ -80,6 +85,7 @@ class MyReportsViewModel : ViewModel() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                ensureActive()
                 _state.value = oldState.copy(loading = false, error = error.toUiError())
             }
         }

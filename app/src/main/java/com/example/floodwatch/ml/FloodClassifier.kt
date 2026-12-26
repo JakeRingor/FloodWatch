@@ -7,14 +7,27 @@ import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.io.FileInputStream
+import java.nio.channels.FileChannel
 
 object FloodClassifier {
     const val THRESHOLD = 0.4f
 
+    private var mappedModel: ByteBuffer? = null
+
+    // Map once; give each interpreter its own cursor over immutable model bytes.
+    @Synchronized
+    private fun model(context: Context): ByteBuffer {
+        val buffer = mappedModel ?: context.assets.openFd("floodwatch_model.tflite").use { fd ->
+            FileInputStream(fd.fileDescriptor).channel.use {
+                it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.length)
+            }
+        }.also { mappedModel = it }
+        return buffer.duplicate().order(ByteOrder.nativeOrder())
+    }
+
     fun predict(context: Context, bitmap: Bitmap): Float {
-        val bytes = context.assets.open("floodwatch_model.tflite").use { it.readBytes() }
-        val modelBuffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-        modelBuffer.put(bytes).rewind()
+        val modelBuffer = model(context)
         Interpreter(modelBuffer, Interpreter.Options().setNumThreads(2)).use { interpreter ->
             require(interpreter.getInputTensor(0).shape().contentEquals(intArrayOf(1, 224, 224, 3)))
             require(interpreter.getInputTensor(0).dataType() == DataType.FLOAT32)

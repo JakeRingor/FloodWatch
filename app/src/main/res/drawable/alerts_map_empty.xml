@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp" android:height="60dp" android:viewportWidth="84" android:viewportHeight="60">
+    <path android:fillColor="@color/home_dash_soft" android:pathData="M2,52Q3,26 16,21Q32,20 36,10Q56,-6 70,16Q82,30 82,52Z"/>
+    <path android:strokeColor="@color/home_dash_accent" android:strokeWidth="2.3" android:strokeLineJoin="round" android:fillColor="@color/home_dash_card" android:pathData="M17,22l16,-6 17,6 17,-6v30l-17,6 -17,-6 -16,6ZM33,16V46M50,22V52" />
+    <path android:strokeColor="@color/home_dash_accent" android:strokeWidth="2" android:fillColor="@color/home_dash_soft" android:pathData="M43,36Q31,24 31,17a12,12 0,0 1,24 0Q55,24 43,36Z" />
+    <path android:fillColor="@color/home_dash_accent" android:pathData="M38,17a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+</vector>

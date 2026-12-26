@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F0F4F8">
+    android:fillViewport="true"
+    tools:context=".ui.AlertsFragment">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -11,76 +14,112 @@
         android:orientation="vertical"
         android:padding="16dp">
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            style="@style/ResidentOutline"
+            android:background="@drawable/home_dash_hero">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingVertical="18dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="0dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/alerts_heading"
+                    android:textColor="#FFFFFF"
+                    android:textSize="25sp"
+                    android:letterSpacing="-0.02"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:breakStrategy="balanced"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/alerts_intro"
+                    android:textColor="#ECFAFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="118dp"
+                android:layout_height="106dp"
+                android:layout_gravity="bottom"
+                android:importantForAccessibility="no"
+                android:scaleType="fitEnd"
+                android:src="@drawable/alerts_broadcast" />
+        </LinearLayout>
+
         <ProgressBar
             android:id="@+id/alertsLoading"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
+            android:layout_height="6dp"
+            android:layout_marginTop="12dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/home_dash_accent"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/alertsRetry"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:text="@string/retry"
-            android:visibility="gone" />
-
-        <!-- FLOOD ALERTS SECTION -->
-        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/fragment_alerts_text_1"
-            android:textSize="18sp"
-            android:textColor="#1A2E4A"
-            android:textStyle="bold"
-            android:layout_marginBottom="10dp" />
+            android:minHeight="52dp"
+            android:layout_marginTop="14dp"
+            android:text="@string/retry"
+            android:textAllCaps="false"
+            android:textColor="@color/home_dash_accent"
+            app:cornerRadius="12dp"
+            app:strokeColor="@color/home_dash_accent"
+            android:visibility="gone" />
+
+        <TextView
+            style="@style/AlertsSectionTitle"
+            app:drawableStartCompat="@drawable/home_dash_bell"
+            android:text="@string/home_dash_alerts" />
 
         <TextView
             android:id="@+id/textViewEmptyAlerts"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/fragment_alerts_text_2"
-            android:textColor="#8AACC8"
-            android:textSize="13sp"
-            android:gravity="center"
-            android:padding="16dp"
-            android:visibility="gone" />
+            style="@style/AlertsEmpty"
+            app:drawableTopCompat="@drawable/alerts_bell_empty"
+            android:text="@string/alerts_empty_feed"
+            tools:visibility="visible" />
 
         <LinearLayout
             android:id="@+id/layoutAlerts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginBottom="24dp" />
+            android:orientation="vertical" />
 
-        <!-- VERIFIED REPORTS SECTION -->
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/fragment_alerts_text_3"
-            android:textSize="18sp"
-            android:textColor="#1A2E4A"
-            android:textStyle="bold"
-            android:layout_marginBottom="10dp" />
+            style="@style/AlertsSectionTitle"
+            app:drawableStartCompat="@drawable/home_dash_risk"
+            android:text="@string/alerts_reports_heading" />
 
         <TextView
             android:id="@+id/textViewEmptyReports"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/fragment_alerts_text_4"
-            android:textColor="#8AACC8"
-            android:textSize="13sp"
-            android:gravity="center"
-            android:padding="16dp"
-            android:visibility="gone" />
+            style="@style/AlertsEmpty"
+            app:drawableTopCompat="@drawable/alerts_map_empty"
+            android:text="@string/alerts_empty_reports"
+            tools:visibility="visible" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerViewReports"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:nestedScrollingEnabled="false" />
-
+            android:nestedScrollingEnabled="false"
+            tools:listitem="@layout/item_verified_report" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

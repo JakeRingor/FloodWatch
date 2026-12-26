@@ -2,16 +2,16 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="Base.Theme.FloodWatch" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/home_dash_bg</item>
         <item name="colorPrimary">#2563EB</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#1A2E4A</item>
         <item name="colorOnPrimaryContainer">#FFFFFF</item>
-        <item name="colorSurface">#F0F4F8</item>
+        <item name="colorSurface">@color/home_dash_card</item>
         <item name="android:statusBarColor">#1A2E4A</item>
         <item name="android:navigationBarColor">#1A2E4A</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
         <item name="bottomNavigationStyle">@style/FloodWatchBottomNav</item>
-        <!-- Keep app dialogs light and readable even when the phone uses dark mode. -->
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.FloodWatch.MaterialAlertDialog</item>
     </style>
 

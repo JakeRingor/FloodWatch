@@ -28,6 +28,7 @@ class FloodWatchMessagingService : FirebaseMessagingService() {
             title = title,
             body = body,
             reportId = message.data["alert_id"] ?: message.data["report_id"],
+            status = message.data["status"],
             channelId = when (messageType) {
                 "admin_alert" -> PushNotificationManager.ADMIN_ALERT_CHANNEL_ID
                 "report_status" -> PushNotificationManager.REPORT_STATUS_CHANNEL_ID

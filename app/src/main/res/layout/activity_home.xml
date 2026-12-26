@@ -1,37 +1,15 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#F0F4F8"
-    tools:context=".HomeActivity">
-
-    <FrameLayout
-        android:id="@+id/fragment_container"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#1A2E4A"
-        android:alpha="0.2" />
-
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" >
+    <FrameLayout android:id="@+id/fragment_container" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" />
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/home_dash_border" />
     <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNavigation"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#1A2E4A"
-        app:itemIconTint="@color/bottom_nav_colors"
-        app:itemTextColor="@color/bottom_nav_colors"
-        app:itemIconSize="24dp"
-        app:itemPaddingTop="15dp"
-        app:itemPaddingBottom="15dp"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_navigation_menu"
-        app:elevation="0dp" />
-
+        android:id="@+id/bottomNavigation" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@color/home_dash_card" android:minHeight="@dimen/resident_navigation_min_height"
+        app:itemIconTint="@color/bottom_nav_colors" app:itemTextColor="@color/bottom_nav_colors"
+        app:itemBackground="@drawable/fw_nav_item"
+        app:itemTextAppearanceActive="@style/FwNavLabel" app:itemTextAppearanceInactive="@style/FwNavLabel"
+        app:itemIconSize="23dp" app:itemPaddingTop="8dp" app:itemPaddingBottom="9dp"
+        app:itemHorizontalTranslationEnabled="false" app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_navigation_menu" app:elevation="0dp" />
 </LinearLayout>
