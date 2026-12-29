@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ONNX Runtime JNI resolves result types and constructors by name in OrtSession.run.
+# https://onnxruntime.ai/docs/build/android.html (R8 minimization)
+-keep class ai.onnxruntime.** { *; }

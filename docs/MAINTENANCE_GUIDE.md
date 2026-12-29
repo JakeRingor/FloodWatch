@@ -2,7 +2,7 @@
 
 Technical procedures for the Android app, administrator web panel, Supabase backend, and notification service.
 
-**Android 1.2 (versionCode 3) · 29 December 2026**
+**Android 1.2.1 (versionCode 4) · 29 December 2026**
 Converted from the 16 October 2026 Word edition. This revision reflects the signed candidate, not a completed production rollout. See the [handover](FLOODWATCH_HANDOVER.md) for test results and the [checklist](ANDROID_RESIDENT_CHECKLIST.md) for open work.
 
 This guide is for authorized maintainers. It explains what to check, how to investigate faults, how to protect data during change and recovery, and how to verify a release. It complements the FloodWatch User Guide; it does not replace emergency procedures or the organization’s approved deployment runbook.
@@ -58,7 +58,7 @@ The Android project is a Kotlin single-module app under app/. The companion admi
 
 ### 2.2 Build and secret configuration
 
-The reviewed app/build.gradle.kts declares application ID com.example.floodwatch, minimum SDK 26, compile/target SDK 37, versionName 1.2, and versionCode 3. The release build uses minification and resource shrinking. local.properties provides MAPS_API_KEY, OPENWEATHER_API_KEY, SUPABASE_URL, and SUPABASE_ANON_KEY. The Google Services plugin is applied when app/google-services.json exists.
+The reviewed app/build.gradle.kts declares application ID com.example.floodwatch, minimum SDK 26, compile/target SDK 37, versionName 1.2.1, and versionCode 4. The release build uses minification and resource shrinking. local.properties provides MAPS_API_KEY, OPENWEATHER_API_KEY, SUPABASE_URL, and SUPABASE_ANON_KEY. The Google Services plugin is applied when app/google-services.json exists.
 
 **Important:** The anon key is distributable only because RLS and Storage policies enforce access. Never substitute a service-role key in Android or the admin web client. Keep Firebase service-account JSON outside the repository and deliver it only through approved secret storage.
 
@@ -130,6 +130,7 @@ A check is complete only when the operator records date and time, environment, a
 | **Symptom** | **First checks** |
 |----|----|
 | Login or reset failure | Supabase Auth errors, email-confirmation policy, redirect/deep-link settings, network, and device clock. |
+| App closes during photo analysis | Confirm version 1.2.1 or later. Preserve the ONNX Runtime JNI keep rule. Test camera and gallery in a minified build and check My Reports before retrying. |
 | Report submission failure | Camera/location permissions, upload size/type, Storage policy, RLS insert policy, and database error. Check for an orphan object. |
 | Blank map or weather | Maps key restrictions, Google Play Services, OpenWeather quota/key, connectivity, and external-service status. |
 | Admin mutation denied | Account role, RLS policy, request payload, migration state, and database logs. Do not broaden RLS as a quick fix. |

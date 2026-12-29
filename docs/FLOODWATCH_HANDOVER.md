@@ -1,14 +1,14 @@
 # FloodWatch project handover
 
-**29 December 2026 · Android 1.2 (versionCode 3) · Priority 4**
+**29 December 2026 · Android 1.2.1 (versionCode 4) · Priority 4**
 
-The signed APK passed offline verification. **Production rollout is on hold.** The next task is a physical-device acceptance test, not another signing run. The emulator tests used a separate QA build and synthetic data. They do not prove that the signed APK works on a beneficiary’s phone.
+**Use 1.2.1 (4), not 1.2 (3).** The earlier build crashed during photo analysis. Keep the ONNX Runtime JNI rule in `app/proguard-rules.pro`. The signed update matched the installed APK and the owner reported no crash on retest. Wheel overlay, depth accuracy and full staging acceptance remain separate checks. Production rollout is on hold.
 
 [Master checklist](ANDROID_RESIDENT_CHECKLIST.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md) · [Storage transition](../supabase/rollout/image-privacy/README.md)
 
 ## Start here on another PC
 
-1. Open the existing FloodWatch repository or clone the **gurs** branch with Git LFS installed. The release source snapshot is commit `0ba1334`. Later documentation commits may change HEAD.
+1. Open the existing FloodWatch repository or clone the **gurs** branch with Git LFS installed. Check for versionCode 4 or newer. Commit `0ba1334` predates the photo crash fix.
 2. Check the working tree before editing. Preserve uncommitted work. Back up affected files outside Git before UI changes. Never discard local changes to match this snapshot.
 3. Restore approved local configuration for the intended environment. Android needs SDK 37, the Gradle wrapper, a compatible JDK and the property names in [the maintenance guide](MAINTENANCE_GUIDE.md). Never copy credentials into a chat or commit the local configuration. Check the Firebase project separately.
 4. Use an isolated backend and synthetic accounts for QA. Confirm the client URL, package, notification settings, device target and absence of production delivery before opening an app or submitting anything. Stop if isolation cannot be verified.
@@ -29,8 +29,8 @@ Check that all three models are real binary files under `app/src/main/assets/`: 
 | Check | Verified result |
 |---|---|
 | Android package | `com.example.floodwatch` · min SDK 26 · target 37 |
-| Artifact | Signed release `FloodWatch.apk` · 316,463,730 bytes · APK signature v2 · no debug or test-only flag |
-| APK SHA-256 | `d97c6859362827aabb4356a1341ae0179299b78dc8e748107249dd40600b727a` |
+| Artifact | Signed release `FloodWatch.apk` · 316,496,502 bytes · APK signature v2 · no debug or test-only flag |
+| APK SHA-256 | `7560cab9d35eb8448078b3f8f760caacf0cdc74548d7b7712d2fbd24a895660d` |
 | Public signer SHA-256 | `9bac60550d17a0a61ad32f4c37647d3d454b9fb4395f1964801e1c3dd33cf1f8` |
 | Native libraries | LiteRT and ONNX present for ARMv7, ARM64, x86 and x86_64. Three model files matched their sources. |
 | Rebuild checks | 85/85 debug JVM tests passed. Release lint reported no issues after ten fixes and one documented dependency exception. LiteRT 1.4.2 retains 32-bit x86 support missing from 2.5.0. |

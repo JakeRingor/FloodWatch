@@ -1,13 +1,13 @@
 # FloodWatch Android resident checklist
 
-Huling update: 2026-12-29 18:00 PHT · Priority 4 · Android 1.2 (versionCode 3)
+Huling update: 2026-12-29 18:50 PHT · Priority 1/4 · signed 1.2.1 (4) installed; photo crash retest passed
 
-**Status: signed APK verified offline. Hindi pa aprubado ang production rollout.**
+**HOLD: do not distribute signed v1.2 (3).** Photo analysis can abort the app. Previous read-only checks did not exercise capture.
 Ang mga nakaraang test ay ebidensiya para sa tinukoy na build at environment lamang. Hindi sila kapalit ng acceptance test sa signed release.
 
 [Project handover](FLOODWATCH_HANDOVER.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md)
 
-**Susunod (Priority 4):** I-verify ang recovery ng signing backup. Gumamit ng malinis na test device at kumpirmahin ang target na backend bago magbukas ng app. Huwag mag-uninstall kung may unsent reports o drafts. Ihiwalay ang staging QA sa production.
+**Susunod (Priority 4):** Confirm wheel overlay and eligible CM estimate separately. Test submission and withdrawal only on isolated staging.
 
 ### Siyam na test area
 
@@ -24,6 +24,14 @@ Ang mga nakaraang test ay ebidensiya para sa tinukoy na build at environment lam
 | 9. Performance | Local measurements only. Physical ARM64 latency, battery, memory and data retention still pending. |
 
 ## 🔴 Priority 1 — Functionality improvements
+
+### 1.2.1 photo crash fix
+- [x] Two physical v1.2 crash records show a native JNI null-class abort in ONNX Runtime OrtSession.run during wheel analysis. The signed v1.2 DEX lacked expected class names. Added the ONNX Runtime R8 keep rule. Version 1.2.1 contains the expected TensorInfo, OnnxJavaType and result types.
+- [x] Offline unsigned release build, 85/85 JVM tests and release lint passed. Separate minified x86_64 harness with the app ML code and models completed three demo images without an abort. No wheel found in these three samples; not a measurement or submission test.
+- [x] Signed 1.2.1 installed with the same signer. Owner reported no crash on the phone photo retest.
+- [ ] Verify capture and gallery separately, draft restore and a positive wheel example. Verify report lifecycle in isolated staging. No production operations.
+
+- [x] Signed APK on physical phone: after owner saved the release certificate entry, Maps SDK started without the previous authorization failure in fresh logs. 24/25 sampled map regions had detailed imagery, not a blank base map.
 
 - [x] Resident authentication, recovery screens, profile editing, report drafts, My Reports and status filters implemented. Retain role restrictions on every client.
 - [x] Observed flood depth: six bilingual selections from ankle to above waist. Do not substitute the selected category for the AI estimate.
@@ -74,11 +82,18 @@ These features are implemented. Test them for regression rather than adding new 
 
 ## 🧪 Priority 4 — Final testing at release
 
+### 2026-12-29 18:29 PHT — Physical signed APK, no test submissions
+- [x] Installed APK matched the verified 1.2 release hash. On the existing session, Home, My Reports, Alerts, Profile and Report opened. Pending, Verified and All filters selected and loaded. Home restored after checks.
+- [x] Home and Report maps showed detail. Zoom in/out, pan, GPS recenter and numeric elevation observed. Weather values displayed; Temperature, Clouds and Rain controls activated. Cloud and rain data accuracy not verified.
+- [x] All six depth selections worked one at a time. Camera opened with preview and capture control enabled. Closed without a photo and returned to Home. No test draft or report created.
+- [x] No fatal exception or Maps authorization failure in the sampled app logs. One graphics snapshot: 32 janky frames out of 2,188; not a sustained performance test. Separate offline JVM regression: 85/85.
+- [ ] Capture, framing after shutter and device AI inference skipped at owner request. No login/logout, settings changes, real uploads, withdrawals, admin mutations or live notifications performed. Production backend configured; previous emulator tests do not replace physical staging tests.
+
 ### Verified locally
 
-- [x] Source baseline: branch `gurs`, commit `0ba1334`. Use Git LFS for the wheel model. Restore approved local configuration separately.
+- [x] Source branch: `gurs`. The v1.2.1 fix supersedes the v1.2 baseline at `0ba1334`. Use Git LFS for the wheel model. Restore approved local configuration separately.
 - [x] 85/85 debug JVM tests passed and the instrumentation package built. Release lint reported no issues after ten fixes and one documented LiteRT version exception. Version 1.4.2 retains 32-bit x86 JNI support absent in 2.5.0.
-- [x] Signed APK v1.2 (3) passed APK signature v2 verification, integrity and alignment checks. No debug or test-only flag. Three packaged models matched source. Native libraries present for four ABIs. See [release identity](FLOODWATCH_HANDOVER.md#release-identity).
+- [x] Signed APK 1.2.1 (4) passed signature v2 and ZIP integrity checks. All three AI assets matched source. See [release identity](FLOODWATCH_HANDOVER.md#release-identity).
 - [x] Private storage in Docker: Android report upload, local admin image preview and verification, other resident viewing only the verified original. Public reads blocked. Admin mock suite 115/115.
 - [x] Profile replacement, logout, cross-account denial and owner restoration passed with synthetic images. A 300-second URL expired; a fresh load succeeded. This is renewal on load, not a background timer.
 - [x] Earlier read-only comparison matched 29 migration versions. This is not proof of current production state or approval to change bucket visibility.
@@ -114,6 +129,22 @@ Retest these on the appropriate authorized environment. Preserve the distinction
 - [ ] Confirm beneficiary acceptance, support contacts, change window and rollback owner. Verify both bucket flags and access behavior after an approved transition. No deployment or live alerts are authorized by this checklist.
 
 ## Progress log
+
+**2026-12-29 18:50 PHT · Priority 1/4:** Release notes aligned with the ONNX fix and successful phone retest. Admin source unchanged. Confirm wheel overlay and eligible depth measurements before acceptance. No hosted deployment.
+
+**2026-12-29 18:48 PHT · Priority 1/4:** Owner confirmed the photo crash did not recur on 1.2.1. No FloodWatch crash since update in available logs and no matching AI failures in the current app log sample. This does not verify the measurement or submission.
+
+**2026-12-29 18:47 PHT · Priority 1/4:** USB package and SHA-256 checks matched the signed 1.2.1 release. Actual capture and gallery regression still pending.
+
+**2026-12-29 18:43 PHT · Priority 1/4:** Signed 1.2.1 (4) verified with same release signer and expected ONNX class descriptors. APK SHA-256: 7560cab9d35eb8448078b3f8f760caacf0cdc74548d7b7712d2fbd24a895660d. Phone update and camera retest pending.
+
+**2026-12-29 18:38 PHT · Priority 1/4:** Confirmed v1.2 native photo crash and prepared unsigned 1.2.1. Phone remains on 1.2; no report changes. Signing and physical retest pending.
+
+**2026-12-29 18:29 PHT · Priority 4:** Signed phone checks passed for maps, weather controls, GPS recenter, navigation, filters, six depth options and camera preview. No capture by request. Physical staging write tests pending.
+
+**2026-12-29 18:21 PHT · Priority 1/4:** Physical APK hash matched the signed candidate. Home Map nonblank on validated Wi-Fi after owner configuration change. No screenshot or location saved. Load speed and map interactions not measured. No app or backend changes.
+
+**2026-12-29 18:06 PHT · Priority 1/4:** Physical signed APK Maps authorization failure confirmed by filtered diagnostics. No key value or device ID recorded. No app, backend or Cloud configuration change. Retest pending.
 
 | Date | Completed work and limits |
 |---|---|
