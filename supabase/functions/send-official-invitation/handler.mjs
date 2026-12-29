@@ -1,16 +1,18 @@
 // Dependency-injected handler: tests never contact SMTP or Supabase.
+import { allowedOrigin } from '../_shared/admin-origin.mjs';
 import { invitationMessage } from './template.mjs';
-const origin = 'https://floodwatch-admin.x10.mx';
 export function makeHandler({ createCaller, sendMail, configured }) {
   return async req => {
+    // The same trusted site must serve the browser request and the emailed link.
+    const origin = allowedOrigin(req);
     const headers = {
-      'Access-Control-Allow-Origin': origin,
+      ...(origin ? { 'Access-Control-Allow-Origin': origin } : {}),
       'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin',
     };
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
-    if (req.headers.get('Origin') && req.headers.get('Origin') !== origin) return reply(403, { error: 'Origin not allowed.' });
+    if (!origin) return reply(403, { error: 'Origin not allowed.' });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (req.method !== 'POST') return reply(405, { error: 'POST required.' });
     const authorization = req.headers.get('Authorization') || '';

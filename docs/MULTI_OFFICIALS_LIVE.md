@@ -2,6 +2,27 @@
 
 This replaces the one-account limit for the existing Sta. Ana deployment. It does not combine multiple barangays. Existing resident accounts, reports and alerts stay in the same database.
 
+## Admin hosting and Edge Functions (2026-12-30, deployed)
+
+Both `send-official-invitation` and `delete-official-account` import
+`supabase/functions/_shared/admin-origin.mjs`. Package it with each function
+and keep JWT verification enabled. Browser requests are restricted to
+`https://floodwatch-admin.pages.dev` and `https://floodwatch-admin.x10.mx`.
+Emailed links use the requesting site; clients without an Origin default to
+Cloudflare and still require authorization. Supabase Auth redirect settings
+do not configure these functions. Production versions: invitation v5, deletion v4.
+Both are active with JWT verification enabled. OPTIONS returned 204 with the
+matching origin for both sites on both functions. The email provider accepted
+one production test invitation from each Main Admin dashboard. The second
+(x10Hosting) replaced the unused Cloudflare invitation to the same address.
+The recipient confirmed both emails arrived in Gmail. Invitation acceptance
+was not tested. No production deletion test was run.
+
+Offline checks: `node --test admin-web/tests/invitation-email.test.mjs admin-web/tests/delete-official-origin.test.mjs`.
+These use test doubles, not provider delivery or hosted Auth deletion.
+Check invitation SMTP acceptance separately from inbox delivery. Revoke any
+pending invitation whose private link was shared unintentionally.
+
 ## Main Admin and Officials
 
 The existing verified live administrator, `floodwatchstaana@gmail.com`, is preserved as Main Admin when the migrations are applied. Do not create a replacement account or copy test accounts into production.
