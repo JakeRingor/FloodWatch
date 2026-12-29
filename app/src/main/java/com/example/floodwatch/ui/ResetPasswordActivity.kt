@@ -84,8 +84,8 @@ class ResetPasswordActivity : AppCompatActivity() {
     }
 
     private fun updatePassword() {
-        val newPassword = binding.editTextNewPassword.text.toString()
-        val confirmedPassword = binding.editTextConfirmPassword.text.toString()
+        val newPassword = PasswordRules.readSecret(binding.editTextNewPassword.text)
+        val confirmedPassword = PasswordRules.readSecret(binding.editTextConfirmPassword.text)
 
         if (newPassword.isBlank() || confirmedPassword.isBlank()) {
             Toast.makeText(this, "Please fill in both fields.", Toast.LENGTH_SHORT).show()

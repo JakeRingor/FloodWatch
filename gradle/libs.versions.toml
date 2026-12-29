@@ -34,7 +34,10 @@ supabase-auth = { group = "io.github.jan-tennert.supabase", name = "auth-kt", ve
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 
 onnxruntimeandroid = { module = "com.microsoft.onnxruntime:onnxruntime-android", version = "1.32.0" }
-litert = { module = "com.google.ai.edge.litert:litert", version = "1.4.2" }
+# Keep 32-bit x86 JNI for the universal APK. LiteRT 2.5.0 omits it.
+# Recheck all four ABI libraries and both models before changing this constraint.
+#noinspection GradleDependency
+litert = { module = "com.google.ai.edge.litert:litert", version = { strictly = "1.4.2" } }
 swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version = "1.2.0" }
 lifecycleviewmodelktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version = "2.11.1" }
 lifecyclelivedataktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version = "2.11.1" }

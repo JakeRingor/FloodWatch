@@ -56,10 +56,9 @@ class AlertsFragment : Fragment() {
         recyclerViewReports.adapter = reportAdapter
 
         viewModel = ViewModelProvider(requireActivity())[AlertsViewModel::class.java]
-        retryButton.setOnClickListener { viewModel.refresh(forceRefresh = true) }
+        retryButton.setOnClickListener { viewModel.retry() }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.refresh()
                 viewModel.state.collect(::renderState)
             }
         }

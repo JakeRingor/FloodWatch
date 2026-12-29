@@ -48,9 +48,17 @@ class MobileLayoutTest {
     fun cameraContentAttachesToActivityContainerWithoutOpeningCamera() = onMain { inflater ->
         val content = FrameLayout(inflater.context)
         inflater.inflate(R.layout.activity_camera_capture, content, true)
-        assertTrue(content.findViewById<View>(R.id.cameraPreview) is PreviewView)
+        val preview = content.findViewById<PreviewView>(R.id.cameraPreview)
+        assertEquals(PreviewView.ScaleType.FIT_CENTER, preview.scaleType)
+        val width = 360 * 3
+        val height = 800 * 3
+        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        content.layout(0, 0, width, height)
+        assertTrue(preview.height > 0)
+        assertTrue(preview.height <= content.findViewById<View>(R.id.buttonCapturePhoto).top)
         for (id in listOf(R.id.buttonCloseCamera, R.id.buttonCapturePhoto, R.id.cameraProgress)) {
-            assertTrue(content.findViewById<View>(id).parent === content)
+            assertTrue(content.findViewById<View>(id).let { it.width > 0 && it.height > 0 })
         }
     }
 
@@ -163,7 +171,7 @@ class MobileLayoutTest {
             val home = FragmentHomeBinding.inflate(themedInflater)
             val report = FragmentReportBinding.inflate(themedInflater)
             val alerts = FragmentAlertsBinding.inflate(themedInflater)
-            assertEquals(R.id.radioDepthSafe, report.radioGroupFloodLevel.checkedRadioButtonId)
+            assertEquals(View.NO_ID, report.radioGroupFloodLevel.checkedRadioButtonId)
             assertTrue(home.textViewAlertDesc.text.isEmpty())
             val card = themedInflater.inflate(R.layout.item_active_alert, alerts.layoutAlerts, false)
             assertTrue(card.findViewById<View>(R.id.alertStripe) != null)
@@ -183,9 +191,11 @@ class MobileLayoutTest {
     @Test
     fun depthOptionsAreMutuallyExclusive() = onMain { inflater ->
         val form = FragmentReportBinding.inflate(inflater)
-        val buttons = listOf(form.radioDepthSafe, form.radioDepthMotorcycle,
-            form.radioDepthSmallCars, form.radioDepthLargeVehicles, form.radioDepthClosed)
-        assertEquals(form.radioDepthSafe.id, form.radioGroupFloodLevel.checkedRadioButtonId)
+        val buttons = listOf(form.radioDepthAnkle, form.radioDepthLeg, form.radioDepthKnee,
+            form.radioDepthThigh, form.radioDepthWaist, form.radioDepthAboveWaist)
+        assertEquals(6, form.radioGroupFloodLevel.childCount)
+        assertEquals(View.NO_ID, form.radioGroupFloodLevel.checkedRadioButtonId)
+        assertEquals(6, buttons.map { it.text }.distinct().size)
         for (button in buttons) {
             button.performClick()
             assertEquals(button.id, form.radioGroupFloodLevel.checkedRadioButtonId)

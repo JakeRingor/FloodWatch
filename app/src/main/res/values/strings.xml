@@ -61,7 +61,6 @@
     <string name="verified_reports_stale">Unable to refresh verified reports. Showing the last available results.</string>
     <string name="alerts_unavailable">Alerts unavailable</string>
     <string name="check_connection_try_again">Check your connection and try again.</string>
-    <string name="vehicle_passability_format">%1$s: %2$s</string>
     <string name="redetect_location">Re-detect Location</string>
     <string name="auto_detect_location_title">Auto Detect Location</string>
     <string name="detecting_location">Detecting location…</string>

@@ -11,7 +11,7 @@ import com.example.floodwatch.data.PermanentFloodZone
 import com.example.floodwatch.data.OpenWeatherApi
 import com.example.floodwatch.data.FloodRepository
 import com.example.floodwatch.data.RetrofitInstance
-import com.example.floodwatch.data.launchResidentChannel
+import com.example.floodwatch.data.reportChanges
 import com.example.floodwatch.R
 
 import android.Manifest
@@ -61,11 +61,8 @@ import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.postgresChangeFlow
 import java.net.URL
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -343,7 +340,11 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             binding.homeSwipe.isRefreshing = true
             alertModel.refreshAlerts()
         }
-        if (refreshJob?.isActive == true) return
+        if (refreshJob?.isActive == true) {
+            // A previous weather/zone request must not delay a fresh map read on resume.
+            refreshReports()
+            return
+        }
         val view = binding
         refreshJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -440,15 +441,21 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                 reportPending = false
                 val reports = try {
                     dashboardRead {
-                        FloodRepository.homeReports(true, System.currentTimeMillis() - FloodRiskSelector.WINDOW_MS)
+                        FloodRepository.homeReports(cutoff = System.currentTimeMillis() - FloodRiskSelector.WINDOW_MS)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    ensureActive()
+                    if (reportPending) continue
                     setFailure(R.string.home_sync_reports, true)
                     if (activeReportsForZones.isEmpty()) showRiskUnavailable()
                     continue
                 }
+                ensureActive()
+                // A verification or removal arrived during this read. Don't publish
+                // the superseded response to the map or the saved summary.
+                if (reportPending) continue
                 setFailure(R.string.home_sync_reports, false)
                 applyReports(reports)
                 ResidentTools.saveSnapshot(requireContext(), activeReportsForZones.size)
@@ -471,13 +478,15 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         riskExpiry?.cancel()
         val now = System.currentTimeMillis()
         val snapshot = FloodRiskSelector.window(reports, now)
+        val changed = activeReportsForZones != snapshot.reports
         activeReportsForZones = snapshot.reports
         if (snapshot.reports.isEmpty() && R.string.home_sync_reports in unavailable) {
             showRiskUnavailable()
         } else {
             updateRiskCard(snapshot.reports)
         }
-        renderReportMap()
+        // A fallback check with no changes should not dismiss an open marker.
+        if (changed) renderReportMap()
         // One timer keeps markers, reference circles and risk in the same 24-hour window.
         snapshot.nextExpiry?.let { end ->
             riskExpiry = viewLifecycleOwner.lifecycleScope.launch {
@@ -969,25 +978,11 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         }
 
     private fun observeReportChanges() {
-        viewLifecycleOwner.lifecycleScope.launchResidentChannel("dashboard-report-markers") { channel ->
-            val inserts = channel
-                .postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-                    table = "flood_reports"
-                }.map { Unit }
-            val updates = channel
-                .postgresChangeFlow<PostgresAction.Update>(schema = "public") {
-                    table = "flood_reports"
-                }.map { Unit }
-            val deletes = channel
-                .postgresChangeFlow<PostgresAction.Delete>(schema = "public") {
-                    table = "flood_reports"
-                }.map { Unit }
-            channel.subscribe()
-            merge(inserts, updates, deletes).collect {
-                FloodRepository.invalidate()
-                if (_binding != null && viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    refreshReports()
-                }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // The shared trigger includes reconnect and fallback ticks. Re-query
+                // the verified feed rather than trusting the row in an event.
+                reportChanges().collect { refreshReports() }
             }
         }
     }
@@ -1018,6 +1013,9 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     override fun onStop() {
+        reportJob?.cancel()
+        reportJob = null
+        reportPending = false
         alertDetails?.dismiss()
         alertDetails = null
         _binding?.mapView?.onStop()

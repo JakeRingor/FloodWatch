@@ -70,14 +70,14 @@ class SignupActivity : AppCompatActivity() {
 
         binding.buttonSignUp.setOnClickListener {
             val email           = binding.editTextEmail.text.toString().trim()
-            val password        = binding.editTextPassword.text.toString().trim()
-            val confirmPassword = binding.editTextConfirmPassword.text.toString().trim()
+            val password        = PasswordRules.readSecret(binding.editTextPassword.text)
+            val confirmPassword = PasswordRules.readSecret(binding.editTextConfirmPassword.text)
             val termsAccepted   = binding.checkBoxTerms.isChecked
             val fullName        = binding.editTextFullName.text.toString().trim()
             val phone           = binding.editTextPhone.text.toString().trim()
 
             // ── Validation ─────────────────────────────────────────
-            if (email.isEmpty() || password.isEmpty() || fullName.isEmpty()) {
+            if (email.isEmpty() || password.isBlank() || fullName.isEmpty()) {
                 Toast.makeText(this, "Please fill in all required fields!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }

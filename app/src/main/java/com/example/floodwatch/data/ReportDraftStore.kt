@@ -36,7 +36,9 @@ internal data class ReportDraft(
     val wheelText: String,
     val pending: FloodReport?,
     val savedAt: Long,
-    val jpeg: String = ""
+    val jpeg: String = "",
+    val floodDetected: Boolean? = null,
+    val analysisVersion: Int = 0
 )
 
 /** One encrypted, non-backed-up checkpoint per resident. No session or signed URLs. */

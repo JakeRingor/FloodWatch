@@ -38,6 +38,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
@@ -84,7 +85,7 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
     private var submitting = false
     private var analysisJob: Job? = null
     private var analysisText = ""
-    private var wheelJob: Job? = null
+    private var completedFloodDetection: Boolean? = null
     private var wheelPreview: Bitmap? = null
     private var wheelText = ""
     private var wheelCount: Int? = null
@@ -99,6 +100,7 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
 
     private var mGoogleMap: GoogleMap? = null
     private var btnAutoDetect: MaterialButton? = null
+    private var locationRequest: CancellationTokenSource? = null
 
     private var currentLat = 0.0
     private var currentLng = 0.0
@@ -283,7 +285,7 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         super.onViewCreated(view, savedInstanceState)
         textViewAddress.isSaveEnabled = false
         renderPhotoPreview()
-        capturedBitmap?.let { showCapturedPhoto(it) }
+        if (submission?.pending == null) capturedBitmap?.let { showCapturedPhoto(it) }
         restoreDraft(view)
 
         // The report screen only needs a location preview and a marker. Lite mode
@@ -304,7 +306,9 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
                         .commitNow()
                 }
 
-        mapFragment.getMapAsync(this)
+        mapFragment.getMapAsync { map ->
+            if (this.view === view) onMapReady(map)
+        }
     }
 
     private fun snapshot(owner: String, pending: FloodReport?) = ReportDraft(
@@ -312,7 +316,8 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         selectedFloodDepthRange(), currentElevationMeters, currentElevationAccuracyMeters,
         currentElevationSource.name, wheelCount, wheelConfidence, wheelSubmergedFraction,
         wheelEstimatedDepthCm, analysisText, wheelText, pending,
-        draftTime.takeIf { it != 0L } ?: System.currentTimeMillis(), restoredJpeg
+        draftTime.takeIf { it != 0L } ?: System.currentTimeMillis(), restoredJpeg,
+        floodDetected = completedFloodDetection, analysisVersion = ANALYSIS_VERSION
     )
 
     override fun onPause() {
@@ -351,24 +356,40 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
             currentElevationAccuracyMeters = draft.accuracy
             currentElevationSource = ElevationSource.entries.firstOrNull { it.name == draft.source }
                 ?: ElevationSource.UNAVAILABLE
-            textViewAddress.text = draft.address
+            textViewAddress.text = if (draft.located &&
+                (draft.address.isBlank() || draft.address == getString(R.string.detecting_location))
+            ) coordinateAddress(currentLat, currentLng) else draft.address
             if (draft.located) {
                 btnAutoDetect?.setText(R.string.redetect_location)
                 mGoogleMap?.addMarker(MarkerOptions().position(LatLng(currentLat, currentLng)))
             }
-            radioGroupFloodLevel.check(when (draft.depth) {
-                "6-15 cm" -> R.id.radioDepthMotorcycle
-                "16-30 cm" -> R.id.radioDepthSmallCars
-                "31-50 cm" -> R.id.radioDepthLargeVehicles
-                "50+ cm" -> R.id.radioDepthClosed
-                else -> R.id.radioDepthSafe
-            })
+            // Older drafts have a numeric range, not a resident observation.
+            legacyDepth = draft.depth.takeIf { it in legacyRanges }
+            radioGroupFloodLevel.check(depthOptions.entries.firstOrNull {
+                getString(it.value.first) == draft.depth
+            }?.key ?: View.NO_ID)
+            completedFloodDetection = draft.floodDetected
+            // A legacy or interrupted draft has no completed decision; never infer it from UI text.
+            // Wheel overlays are not stored in the original JPEG. Rebuild them for editable drafts.
+            // Pending uploads, however, must be retried with the original saved report.
+            if (draft.pending == null &&
+                (draft.floodDetected == null || draft.analysisVersion != ANALYSIS_VERSION || (draft.wheels ?: 0) > 0)) {
+                showCapturedPhoto(photo)
+                setDraftControls(root, true)
+                return@launch
+            }
             wheelCount = draft.wheels
             wheelConfidence = draft.confidence
             wheelSubmergedFraction = draft.submerged
             wheelEstimatedDepthCm = draft.estimate
             analysisText = draft.analysis.takeUnless { it == "Analyzing photo…" }.orEmpty()
-            wheelText = draft.wheelText.takeUnless { it == "Checking for wheels…" }.orEmpty()
+            wheelText = draft.wheelText.substringBefore("\nFlood Depth Parameter selected automatically.").takeUnless { it == "Checking for wheels…" }.orEmpty()
+            if (draft.pending == null && draft.estimate != null &&
+                !WheelAnalysis.allowDepth(draft.floodDetected == true, draft.confidence)) {
+                wheelEstimatedDepthCm = null
+                wheelSubmergedFraction = null
+                wheelText = getString(R.string.report_no_depth)
+            }
             renderPhotoPreview()
             setDraftControls(root, true)
         }
@@ -379,41 +400,42 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         root.findViewById<View>(R.id.buttonUploadImage).isEnabled = enabled
         // A retry must match the already uploaded paths and original observation.
         val editable = enabled && submission?.pending == null
-        btnAutoDetect?.isEnabled = editable
+        btnAutoDetect?.isEnabled = editable && locationRequest == null
         for (i in 0 until radioGroupFloodLevel.childCount) {
             radioGroupFloodLevel.getChildAt(i).isEnabled = editable
         }
     }
 
+    // Observations are ordinal, not conversions to centimetres.
+    private val depthOptions = mapOf(
+        R.id.radioDepthAnkle to (R.string.report_depth_ankle to "LOW"),
+        R.id.radioDepthLeg to (R.string.report_depth_leg to "MODERATE"),
+        R.id.radioDepthKnee to (R.string.report_depth_knee to "HIGH"),
+        R.id.radioDepthThigh to (R.string.report_depth_thigh to "CRITICAL"),
+        R.id.radioDepthWaist to (R.string.report_depth_waist to "CRITICAL"),
+        R.id.radioDepthAboveWaist to (R.string.report_depth_abovewaist to "CRITICAL")
+    )
+    private val legacyRanges = setOf("0-5 cm", "6-15 cm", "16-30 cm", "31-50 cm", "50+ cm")
+    private var legacyDepth: String? = null
+
     private fun setupFloodParameter() {
-        updateVehiclePassability(selectedFloodDepthRange())
-
-        radioGroupFloodLevel.setOnCheckedChangeListener { _, _ ->
-            updateVehiclePassability(selectedFloodDepthRange())
+        radioGroupFloodLevel.setOnCheckedChangeListener { _, id ->
+            if (id != View.NO_ID) legacyDepth = null
+            textVehiclePassability.setText(R.string.report_depth_hint)
         }
     }
 
-    private fun selectedFloodDepthRange(): String {
-        return when (radioGroupFloodLevel.checkedRadioButtonId) {
-            R.id.radioDepthMotorcycle -> "6-15 cm"
-            R.id.radioDepthSmallCars -> "16-30 cm"
-            R.id.radioDepthLargeVehicles -> "31-50 cm"
-            R.id.radioDepthClosed -> "50+ cm"
-            else -> "0-5 cm"
-        }
-    }
+    private fun selectedFloodDepthRange(): String =
+        depthOptions[radioGroupFloodLevel.checkedRadioButtonId]?.let { getString(it.first) }
+            ?: legacyDepth.orEmpty()
 
-    private fun selectedFloodLevel(): String {
-        return when (selectedFloodDepthRange()) {
+    private fun selectedFloodLevel(): String =
+        depthOptions[radioGroupFloodLevel.checkedRadioButtonId]?.second ?: when (legacyDepth) {
             "16-30 cm" -> "MODERATE"
             "31-50 cm" -> "HIGH"
             "50+ cm" -> "CRITICAL"
-            // The database accepts LOW, MODERATE, HIGH, and CRITICAL only.
-            // Both passable water (0-5 cm) and shallow water (6-15 cm)
-            // therefore belong to the LOW level.
             else -> "LOW"
         }
-    }
 
     private fun selectedSeverity(): Int {
         return when (selectedFloodLevel()) {
@@ -430,16 +452,9 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
             "16-30 cm" -> "Small cars not advised"
             "31-50 cm" -> "Only large vehicles"
             "50+ cm" -> "Not passable"
-            else -> "Passable"
+            "0-5 cm" -> "Passable"
+            else -> "Do not cross floodwater"
         }
-    }
-
-    private fun updateVehiclePassability(depthRange: String) {
-        textVehiclePassability.text = getString(
-            R.string.vehicle_passability_format,
-            depthRange,
-            vehiclePassabilityFor(depthRange)
-        )
     }
 
     private fun launchCamera() {
@@ -501,53 +516,33 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         root.findViewById<MaterialButton>(R.id.buttonGallery).text = if (hasPhoto) "Retake Photo" else "Open Camera"
     }
 
-    private fun analyzeWheel() {
-        val bitmap = capturedBitmap ?: return
-        val appContext = requireContext().applicationContext
-        wheelJob?.cancel()
-        wheelPreview = null
+    private suspend fun analyzeWheel(bitmap: Bitmap, assessment: FloodClassifier.Assessment) {
+        val floodDetected = assessment.supportsDepth
         wheelText = "Checking for wheels…"
-        wheelJob = viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val result = WheelAnalysis.analyze(appContext, bitmap)
-                if (capturedBitmap === bitmap) {
-                    wheelPreview = result.preview
-                    wheelText = if (result.wheelCount == 0) getString(R.string.res_wheel_missing) else result.description
-                    wheelCount = result.wheelCount
-                    wheelConfidence = result.highestConfidence
-                    wheelSubmergedFraction = result.submergedFraction
-                    wheelEstimatedDepthCm = result.estimatedDepthCm
-                    result.estimatedDepthCm?.let { depthCm ->
-                        applyEstimatedFloodDepth(depthCm)
-                        wheelText += "\nFlood Depth Parameter selected automatically. You can change it manually."
-                    }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                if (capturedBitmap === bitmap) {
-                    Log.e("FloodWatch", "Offline wheel detection failed", error)
-                    wheelText = "Wheel analysis unavailable. Try another photo. You can still report your observations."
-                }
-            } finally {
-                if (capturedBitmap === bitmap && view != null) {
-                    wheelJob = null
-                    renderPhotoPreview()
-                }
+        renderPhotoPreview()
+        try {
+            val result = WheelAnalysis.analyze(requireContext().applicationContext, bitmap, assessment.fullScore)
+            if (capturedBitmap !== bitmap) return
+            val allowed = WheelAnalysis.allowDepth(floodDetected, result.highestConfidence)
+                && result.estimatedDepthCm != null && result.submergedFraction != null
+            wheelPreview = result.preview.takeIf { result.wheelCount > 0 }
+            wheelText = when {
+                result.wheelCount == 0 -> getString(R.string.res_wheel_missing)
+                else -> result.description
+            }
+            wheelCount = result.wheelCount
+            wheelConfidence = result.highestConfidence
+            wheelSubmergedFraction = result.submergedFraction.takeIf { allowed }
+            wheelEstimatedDepthCm = result.estimatedDepthCm.takeIf { allowed }
+            completedFloodDetection = floodDetected
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (capturedBitmap === bitmap) {
+                Log.e("FloodWatch", "Offline wheel detection failed", error)
+                wheelText = "Wheel analysis unavailable. Try another photo. You can still report your observations."
             }
         }
-        renderPhotoPreview()
-    }
-
-    private fun applyEstimatedFloodDepth(depthCm: Float) {
-        val radioButtonId = when {
-            depthCm <= 5f -> R.id.radioDepthSafe
-            depthCm <= 15f -> R.id.radioDepthMotorcycle
-            depthCm <= 30f -> R.id.radioDepthSmallCars
-            depthCm <= 50f -> R.id.radioDepthLargeVehicles
-            else -> R.id.radioDepthClosed
-        }
-        radioGroupFloodLevel.check(radioButtonId)
     }
 
     private fun showCapturedPhoto(bitmap: Bitmap) {
@@ -557,8 +552,7 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
             draftTime = 0L
             view?.let { setDraftControls(it, true) }
         }
-        wheelJob?.cancel()
-        wheelJob = null
+        completedFloodDetection = null
         wheelPreview = null
         wheelText = ""
         wheelCount = null
@@ -568,16 +562,22 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         analysisJob?.cancel()
         capturedBitmap = bitmap
         analysisText = "Analyzing photo…"
-        analyzeWheel()
+        renderPhotoPreview()
         val appContext = requireContext().applicationContext
         analysisJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val score = withContext(Dispatchers.Default) {
-                    FloodClassifier.predict(appContext, bitmap)
+                val assessment = withContext(Dispatchers.Default) {
+                    FloodClassifier.assess(appContext, bitmap)
                 }
                 if (capturedBitmap === bitmap) {
-                    val label = if (score >= FloodClassifier.THRESHOLD) "FLOOD" else "NO FLOOD"
-                    analysisText = "Result: $label\nFlood score: %.1f%%\n\nThis estimate can be wrong. Confirm the conditions before reporting.".format(score * 100)
+                    val label = when {
+                        assessment.supportsDepth -> R.string.report_possible_flood
+                        assessment.possibleFlood -> R.string.report_partial_flood
+                        else -> R.string.report_inconclusive
+                    }
+                    analysisText = getString(R.string.report_analysis_summary,
+                        getString(label), assessment.fullScore * 100)
+                    analyzeWheel(bitmap, assessment)
                     renderPhotoPreview()
                 }
             } catch (error: CancellationException) {
@@ -663,18 +663,33 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
+    private fun canUpdateLocation(): Boolean = reportLocationEditable(
+        view != null, draftOwner, SupabaseClient.client.auth.currentUserOrNull()?.id,
+        confirming, submitting, submission?.pending != null
+    )
+
     private fun getCurrentLocation() {
+        if (!canUpdateLocation() || locationRequest != null) return
         btnAutoDetect?.isEnabled = false
         btnAutoDetect?.setText(R.string.detecting)
 
         val cancellationTokenSource =
             CancellationTokenSource()
+        locationRequest = cancellationTokenSource
+
+        // A callback can already be queued on the main thread when the view is destroyed.
+        fun finishRequest(): Boolean {
+            if (locationRequest !== cancellationTokenSource) return false
+            locationRequest = null
+            return canUpdateLocation()
+        }
 
         try {
             fusedLocationClient.getCurrentLocation(
                 Priority.PRIORITY_HIGH_ACCURACY,
                 cancellationTokenSource.token
             ).addOnSuccessListener { location ->
+                if (!finishRequest()) return@addOnSuccessListener
                 if (location != null) {
                     val hasMslElevation =
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
@@ -701,10 +716,12 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
                     resetAutoDetectButton()
                 }
             }.addOnFailureListener {
-                resetAutoDetectButton()
+                if (finishRequest()) resetAutoDetectButton()
+            }.addOnCanceledListener {
+                if (finishRequest()) resetAutoDetectButton()
             }
         } catch (e: SecurityException) {
-            resetAutoDetectButton()
+            if (finishRequest()) resetAutoDetectButton()
         }
     }
 
@@ -747,33 +764,40 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         btnAutoDetect?.isEnabled = true
         btnAutoDetect?.setText(R.string.redetect_location)
 
-        val geocoder =
-            Geocoder(requireContext(), Locale.getDefault())
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            geocoder.getFromLocation(lat, lng, 1) { addresses ->
-                activity?.runOnUiThread {
-                    textViewAddress.text =
-                        if (addresses.isNotEmpty()) {
-                            addresses[0].getAddressLine(0)
-                        } else {
-                            "Lat: %.5f, Lng: %.5f".format(lat, lng)
-                        }
-                }
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            val addresses =
-                geocoder.getFromLocation(lat, lng, 1)
-
-            textViewAddress.text =
-                if (!addresses.isNullOrEmpty()) {
-                    addresses[0].getAddressLine(0)
+        // Geocoding may be offline or never deliver its callback. Publish the GPS fix first.
+        val addressView = textViewAddress
+        addressView.text = coordinateAddress(lat, lng)
+        val scope = viewLifecycleOwner.lifecycleScope
+        val app = requireContext().applicationContext
+        fun showAddress(value: String?) {
+            if (addressView === textViewAddress && canUpdateLocation() && locationDetected && currentLat == lat &&
+                currentLng == lng && !value.isNullOrBlank()) addressView.text = value
+        }
+        if (!Geocoder.isPresent()) return
+        scope.launch {
+            try {
+                val geocoder = Geocoder(app, Locale.getDefault())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    geocoder.getFromLocation(lat, lng, 1) { addresses ->
+                        scope.launch { showAddress(addresses.firstOrNull()?.getAddressLine(0)) }
+                    }
                 } else {
-                    "Lat: %.5f, Lng: %.5f".format(lat, lng)
+                    val address = withContext(Dispatchers.IO) {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocation(lat, lng, 1)?.firstOrNull()?.getAddressLine(0)
+                    }
+                    showAddress(address)
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep the coordinate fallback.
+            }
         }
     }
+
+    private fun coordinateAddress(lat: Double, lng: Double) =
+        "Lat: %.5f, Lng: %.5f".format(Locale.US, lat, lng)
 
     private fun resetAutoDetectButton() {
         btnAutoDetect?.isEnabled = true
@@ -790,7 +814,7 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
 
                 // Ignore a late result if the user has already detected another point.
                 if (
-                    terrainElevation != null &&
+                    terrainElevation != null && locationDetected && canUpdateLocation() &&
                     currentLat == lat &&
                     currentLng == lng
                 ) {
@@ -810,6 +834,10 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
 
     private fun showReportDetailsDialog() {
         if (confirming || submitting) return
+        if (locationRequest != null) {
+            Toast.makeText(requireContext(), R.string.detecting_location, Toast.LENGTH_SHORT).show()
+            return
+        }
         if (capturedBitmap == null || !locationDetected) {
             Toast.makeText(
                 requireContext(),
@@ -820,7 +848,19 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
         }
 
         val previous = submission?.pending
+        if (previous == null && analysisJob?.isActive == true) {
+            Toast.makeText(requireContext(), R.string.report_wait_analysis, Toast.LENGTH_SHORT).show()
+            return
+        }
         val depthRange = previous?.floodDepthRange ?: selectedFloodDepthRange()
+        if (depthRange.isBlank()) {
+            textVehiclePassability.setText(R.string.report_depth_required)
+            radioGroupFloodLevel.requestRectangleOnScreen(
+                android.graphics.Rect(0, 0, radioGroupFloodLevel.width, radioGroupFloodLevel.height)
+            )
+            Toast.makeText(requireContext(), R.string.report_depth_required, Toast.LENGTH_SHORT).show()
+            return
+        }
         val floodLevel = previous?.floodLevel ?: selectedFloodLevel()
         val severity = previous?.severity ?: selectedSeverity()
         val vehicleGuidance =
@@ -857,16 +897,12 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
 
     private fun addOverlayToBitmap(
         bitmap: Bitmap,
-        address: String
+        address: String,
+        hasWheelOverlay: Boolean
     ): Bitmap {
-        val result =
-            bitmap.copy(Bitmap.Config.ARGB_8888, true)
-
-        val canvas = Canvas(result)
-
         val paint = Paint().apply {
             color = Color.WHITE
-            textSize = maxOf(24f, bitmap.width / 38f)
+            textSize = maxOf(if (hasWheelOverlay) 12f else 24f, bitmap.width / 38f)
             typeface = Typeface.create(
                 Typeface.DEFAULT,
                 Typeface.BOLD
@@ -894,18 +930,24 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
             )
         val lines = buildList {
             add(serviceAreaLabel())
-            add(address)
+            if (address != coordinateAddress(currentLat, currentLng)) add(address)
             add(coordinates)
             add(formattedElevation())
             wheelEstimatedDepthCm?.let {
-                add("Wheel-estimated flood depth: %.1f cm".format(Locale.US, it))
+                add("Est. %.1f cm (assumes 60 cm tire)".format(Locale.US, it))
             }
             add(timestamp)
         }
-        val horizontalPadding = maxOf(24f, result.width * 0.035f)
-        val verticalPadding = maxOf(20f, result.height * 0.025f)
+        val horizontalPadding = maxOf(24f, bitmap.width * 0.035f)
+        val verticalPadding = maxOf(20f, bitmap.height * 0.025f)
         val lineSpacing = paint.textSize * 1.3f
         val panelHeight = verticalPadding * 2 + lineSpacing * lines.size
+        // Keep the metadata panel off the wheel and waterline on the annotated copy.
+        val extra = if (hasWheelOverlay) kotlin.math.ceil(panelHeight).toInt() else 0
+        val result = createBitmap(bitmap.width, bitmap.height + extra)
+        val canvas = Canvas(result)
+        if (hasWheelOverlay) canvas.drawColor(Color.BLACK)
+        canvas.drawBitmap(bitmap, 0f, 0f, null)
 
         val backgroundPaint = Paint().apply {
             color = Color.argb(170, 0, 0, 0)
@@ -1012,9 +1054,10 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
                     val addressStr =
                         textViewAddress.text.toString()
 
+                    val annotatedSource = wheelPreview ?: photo
                     val (originalImageBytes, annotatedImageBytes) = withContext(Dispatchers.Default) {
                         val originalBitmap = photo
-                        val processedBitmap = addOverlayToBitmap(originalBitmap, addressStr)
+                        val processedBitmap = addOverlayToBitmap(annotatedSource, addressStr, annotatedSource !== photo)
                         try {
                             val originalBytes = ByteArrayOutputStream().use { outputStream ->
                                 check(originalBitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream))
@@ -1083,13 +1126,14 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
                     ).show()
 
                     capturedBitmap = null
-                    wheelJob?.cancel()
-                    wheelJob = null
+                    completedFloodDetection = null
                     wheelPreview = null
                     wheelText = ""
                     wheelCount = null
                     wheelConfidence = null
                     wheelSubmergedFraction = null
+                    legacyDepth = null
+                    radioGroupFloodLevel.clearCheck()
                     wheelEstimatedDepthCm = null
                     analysisJob?.cancel()
                     analysisText = ""
@@ -1148,8 +1192,10 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
     }
 
     override fun onDestroyView() {
-        wheelJob?.cancel()
-        wheelJob = null
+        val request = locationRequest
+        locationRequest = null
+        request?.cancel()
+        completedFloodDetection = null
         analysisJob?.cancel()
         analysisJob = null
         mGoogleMap = null
@@ -1164,7 +1210,20 @@ class ReportFragment : Fragment(), OnMapReadyCallback {
     }
 
     companion object {
+        // Refresh editable photos after regional flood review changed. Preserve pending submissions.
+        private const val ANALYSIS_VERSION = 7
         private const val REPORT_MAP_TAG = "report_location_map"
         private const val MAX_SELECTED_IMAGE_SIDE = 2048
     }
 }
+
+/** Ignore callbacks for a destroyed screen, a different resident or a frozen report. */
+internal fun reportLocationEditable(
+    hasView: Boolean,
+    owner: String?,
+    currentUser: String?,
+    confirming: Boolean,
+    submitting: Boolean,
+    pending: Boolean
+): Boolean = hasView && owner != null && owner == currentUser &&
+    !confirming && !submitting && !pending

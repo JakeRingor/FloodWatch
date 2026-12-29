@@ -90,12 +90,6 @@
     <string name="fragment_my_reports_text_11" formatted="false">Load more</string>
     <string name="fragment_report_text_3" formatted="false">Auto-detect My Location</string>
     <string name="fragment_report_text_5" formatted="false">Detecting location…</string>
-    <string name="fragment_report_text_7" formatted="false">0&#8211;5 cm - Passable</string>
-    <string name="fragment_report_text_8" formatted="false">6&#8211;15 cm - Motorcycles not advised</string>
-    <string name="fragment_report_text_9" formatted="false">16&#8211;30 cm - Small cars not advised</string>
-    <string name="fragment_report_text_10" formatted="false">31&#8211;50 cm - Only large vehicles</string>
-    <string name="fragment_report_text_11" formatted="false">50+ cm - Not passable</string>
-    <string name="fragment_report_text_12" formatted="false">0&#8211;5 cm: Passable</string>
     <string name="fragment_report_text_13" formatted="false">Capture Visual Proof</string>
     <string name="fragment_report_content_description_14" formatted="false">Photo selected for this flood report</string>
     <string name="fragment_report_text_15" formatted="false">Open Camera</string>

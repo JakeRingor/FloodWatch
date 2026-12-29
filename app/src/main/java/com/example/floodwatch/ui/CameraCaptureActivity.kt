@@ -17,6 +17,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
+import androidx.core.view.doOnLayout
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -42,18 +44,23 @@ class CameraCaptureActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.buttonCloseCamera).setOnClickListener { finish() }
         captureButton.setOnClickListener { capturePhoto() }
-        startCamera()
+        previewView.doOnLayout { startCamera() }
     }
 
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
+                if (isFinishing || isDestroyed) return@addListener
                 val provider = providerFuture.get()
-                val preview = Preview.Builder().build().also {
+                // Use the same sensor region for the fitted viewfinder and saved JPEG.
+                val viewport = checkNotNull(previewView.viewPort)
+                val rotation = previewView.display.rotation
+                val preview = Preview.Builder().setTargetRotation(rotation).build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
-                imageCapture = ImageCapture.Builder()
+                val capture = ImageCapture.Builder()
+                    .setTargetRotation(rotation)
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                     .build()
 
@@ -61,9 +68,13 @@ class CameraCaptureActivity : AppCompatActivity() {
                 provider.bindToLifecycle(
                     this,
                     CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    imageCapture
+                    UseCaseGroup.Builder()
+                        .setViewPort(viewport)
+                        .addUseCase(preview)
+                        .addUseCase(capture)
+                        .build()
                 )
+                imageCapture = capture
                 progress.visibility = View.GONE
                 captureButton.isEnabled = true
             } catch (error: Exception) {

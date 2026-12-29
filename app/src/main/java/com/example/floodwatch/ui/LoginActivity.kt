@@ -2,6 +2,7 @@ package com.example.floodwatch.ui
 
 import com.example.floodwatch.data.SupabaseClient
 import com.example.floodwatch.data.AccountAccess
+import com.example.floodwatch.util.PasswordRules
 import com.example.floodwatch.util.UiError
 import com.example.floodwatch.util.toUiError
 import com.example.floodwatch.R
@@ -66,9 +67,9 @@ class LoginActivity : AppCompatActivity() {
         // ── Login ──────────────────────────────────────────────
         binding.buttonLogin.setOnClickListener {
             val email = binding.editTextEmail.text.toString().trim()
-            val password = binding.editTextPassword.text.toString().trim()
+            val password = PasswordRules.readSecret(binding.editTextPassword.text)
 
-            if (email.isEmpty() || password.isEmpty()) {
+            if (email.isEmpty() || password.isBlank()) {
                 Toast.makeText(this, "Empty fields are not allowed!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }

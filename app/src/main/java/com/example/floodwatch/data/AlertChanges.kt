@@ -15,13 +15,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
-internal fun alertChanges(): Flow<Unit> = channelFlow {
+internal fun alertChanges(): Flow<Unit> = tableChanges("flood_alerts", "mobile-alerts")
+
+internal fun reportChanges(): Flow<Unit> =
+    reportInvalidations(tableChanges("flood_reports", "mobile-verified-reports"))
+
+private fun tableChanges(tableName: String, prefix: String): Flow<Unit> = channelFlow {
     val client = SupabaseClient.client
-    val channel = client.channel("mobile-alerts-${UUID.randomUUID()}")
+    val channel = client.channel("$prefix-${UUID.randomUUID()}")
     try {
-        // Do not filter on is_active: an UPDATE to false must invalidate the list too.
+        // Changes in either direction matter. Never display realtime payloads directly.
         val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = "flood_alerts"
+            table = tableName
         }
         launch(start = CoroutineStart.UNDISPATCHED) {
             changes.collect { send(Unit) }
@@ -30,7 +35,7 @@ internal fun alertChanges(): Flow<Unit> = channelFlow {
             channel.subscribe(blockUntilSubscribed = true)
             true
         }
-        check(joined == true) { "Alert channel join timed out" }
+        check(joined == true) { "$tableName channel join timed out" }
         // Close the initial fetch/subscribe gap and catch up after socket reconnects.
         channel.status.filter { it == RealtimeChannel.Status.SUBSCRIBED }.collect { send(Unit) }
     } finally {

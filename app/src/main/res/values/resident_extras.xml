@@ -2,7 +2,7 @@
     <string name="res_password_tip" formatted="false">Use at least 12 characters, including an uppercase letter, a number and a symbol (!@#$%^&amp;*).</string>
     <string name="res_estimate">Wheel depth is an estimate, not a measurement. Do not rely on it to decide whether to cross.</string>
     <string name="res_camera">From a safe spot, frame a full wheel and the waterline. Never enter floodwater for a photo.</string>
-    <string name="res_wheel_missing">No wheel detected. If safe, retake the photo with the tire visible from the side. You can still report what you observed.</string>
+    <string name="res_wheel_missing">No clear wheel detected. You can still report what you observed. Stay in a safe place.</string>
     <string name="res_history">Notification history</string>
     <string name="res_help">Help &amp; FAQ</string>
     <string name="res_guide">Getting started</string>

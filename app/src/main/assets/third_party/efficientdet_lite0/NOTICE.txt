@@ -1,0 +1,6 @@
+EfficientDet-Lite0, TensorFlow object detection model (COCO, quantized).
+Unmodified lite-model_efficientdet_lite0_detection_metadata_1.tflite, packaged as efficientdet_lite0.tflite.
+Source: https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite
+Publisher example: https://github.com/tensorflow/examples/blob/master/lite/examples/object_detection/android/app/download_models.gradle
+SHA-256: 2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b
+License per embedded model metadata: Apache License, Version 2.0 (see LICENSE.txt).

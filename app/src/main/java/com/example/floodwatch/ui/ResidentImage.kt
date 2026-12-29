@@ -26,6 +26,8 @@ import kotlin.time.Duration.Companion.minutes
 // Legacy public URLs remain stable identifiers for existing rows and Retry.
 // Only sign canonical paths; never put a session token on an image request.
 internal object ResidentImage {
+    // Slow connections can exceed Glide's default before the first image byte arrives.
+    private const val IMAGE_TIMEOUT_MS = 12_000
     private val slots = Semaphore(4)
     private val key = Regex("[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+[.][a-zA-Z0-9]+")
 
@@ -105,6 +107,7 @@ internal object ResidentImage {
         style: RequestBuilder<Drawable>.() -> RequestBuilder<Drawable>
     ): RequestBuilder<Drawable> {
         val request = Glide.with(view.context).asDrawable().style()
+            .timeout(IMAGE_TIMEOUT_MS)
             .diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true)
         // A null Glide model triggers the error drawable. Wait for the signed URL instead.
         view.display(request.placeholderDrawable, request.placeholderId)

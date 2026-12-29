@@ -8,9 +8,9 @@ export function invitationMessage(link, expiresAt) {
     hour: 'numeric', minute: '2-digit', hour12: true,
   }).format(new Date(expiresAt)) + ' (Philippine time, UTC+8)';
   const subject = 'FloodWatch Sta. Ana — Invitation bilang Barangay Official';
-  const intro = 'Inimbitahan ka ng Main Admin ng FloodWatch Sta. Ana na magkaroon ng sariling barangay official account para sa pag-review ng flood reports at pag-manage ng alerts.';
-  const instructions = 'Gamitin ang email address na nakatanggap ng invitation na ito. Kung mayroon ka nang FloodWatch account, mag-sign in gamit ang existing password. Kung bago ka, gumawa ng account at kumpirmahin ang hiwalay na signup email bago i-activate ang official access.';
-  const safety = 'Para sa iyo lamang ang single-use link na ito. Huwag itong i-forward. Kung hindi mo inaasahan ang invitation, maaari mong balewalain ang email o makipag-ugnayan sa inyong Main Admin. Hindi hihingin ng FloodWatch ang password mo sa email.';
+  const intro = 'Inimbitahan ka ng Main Admin ng FloodWatch Sta. Ana na magsuri ng mga ulat ng baha at mamahala ng mga alerto.';
+  const instructions = 'Gamitin ang email na nakatanggap nito. Kung may FloodWatch account ka na, mag-sign in. Kung bago ka, mag-sign up, kumpirmahin ang hiwalay na signup email, at bumalik sa imbitasyong ito.';
+  const safety = 'Para sa iyo lang ang link na ito. Huwag itong ipasa. Kung hindi mo inaasahan ang imbitasyon, huwag buksan ang link at magtanong sa inyong Main Admin.';
   return {
     subject,
     text: `FloodWatch Sta. Ana\n\n${intro}\n\nSet up official account:\n${link}\n\nValid hanggang: ${expiry}\n\n${instructions}\n\n${safety}`,
@@ -24,8 +24,6 @@ export function invitationMessage(link, expiresAt) {
 <p style="margin:28px 0"><a href="${escapeHtml(link)}" style="display:inline-block;background:#087c87;color:#fff;padding:15px 22px;border-radius:6px;text-decoration:none;font-weight:bold">Set up official account</a></p>
 <p style="font-size:14px;line-height:1.5"><strong>Valid hanggang:</strong> ${escapeHtml(expiry)}</p>
 <p style="font-size:15px;line-height:1.6">${escapeHtml(instructions)}</p>
-<p style="font-size:13px;line-height:1.5;color:#475c65">Kung hindi gumagana ang button, kopyahin ang buong address sa browser:</p>
-<p style="font-size:12px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all"><a href="${escapeHtml(link)}" style="color:#087c87">${escapeHtml(link)}</a></p>
 <hr style="border:0;border-top:1px solid #dce5e8;margin:24px 0">
 <p style="font-size:13px;line-height:1.6;color:#475c65">${escapeHtml(safety)}</p>
 </td></tr></table></body></html>`,

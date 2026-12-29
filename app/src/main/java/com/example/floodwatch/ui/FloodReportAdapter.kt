@@ -89,17 +89,21 @@ class FloodReportAdapter(
         holder.textAddress.text = report.address ?: "No address"
         holder.textDescription.text = report.description ?: "No description"
 
-        if (!report.imageUrl.isNullOrEmpty()) {
+        // Community viewers can read the original, not the owner's evidence overlay.
+        val photo = if (itemLayout == R.layout.item_verified_report) {
+            report.originalImageUrl?.takeIf { it.isNotBlank() } ?: report.imageUrl
+        } else report.imageUrl
+        if (!photo.isNullOrBlank()) {
             holder.imageReport.visibility = View.VISIBLE
             holder.imageReport.contentDescription = holder.itemView.context.getString(R.string.res_zoom)
-            holder.imageReport.setOnClickListener { ReportPhoto.open(it, report.imageUrl) }
+            holder.imageReport.setOnClickListener { ReportPhoto.open(it, photo) }
             val kind = if (itemLayout == R.layout.item_verified_report) {
                 ResidentThumbnails.Kind.VERIFIED_REPORT
             } else {
                 ResidentThumbnails.Kind.MY_REPORT
             }
             // Decode to the measured card, not a 1024 x 768 bitmap for an 88dp thumbnail.
-            ResidentImage.load(holder.imageReport, report.imageUrl, thumbnail = kind) { centerCrop() }
+            ResidentImage.load(holder.imageReport, photo, thumbnail = kind) { centerCrop() }
         } else {
             ResidentImage.clear(holder.imageReport)
             holder.imageReport.visibility = View.GONE

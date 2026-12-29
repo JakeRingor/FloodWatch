@@ -10,15 +10,14 @@ import com.example.floodwatch.data.FloodAlert
 import com.example.floodwatch.data.FloodReport
 import com.example.floodwatch.data.FloodRepository
 import com.example.floodwatch.data.alertChanges
+import com.example.floodwatch.data.reportChanges
+import com.example.floodwatch.data.verifiedReportFeed
 import com.example.floodwatch.util.UiError
-import com.example.floodwatch.util.toUiError
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 data class AlertsUiState(
     val loading: Boolean = false,
@@ -50,13 +49,12 @@ class AlertsViewModel : ViewModel() {
             ActiveAlerts(loading = true)
         )
 
-    private data class Reports(
-        val items: List<FloodReport> = emptyList(),
-        val loading: Boolean = false,
-        val error: UiError? = null
-    )
+    private val reportRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // Only AlertsFragment collects this cold feed. Each visit fetches fresh rows.
+    private val reports = verifiedReportFeed(merge(reportChanges(), reportRequests)) {
+        FloodRepository.verifiedReports()
+    }
 
-    private val reports = MutableStateFlow(Reports())
     val state = combine(activeAlerts, reports) { feed, verified ->
         AlertsUiState(
             loading = feed.loading || verified.loading,
@@ -72,19 +70,8 @@ class AlertsViewModel : ViewModel() {
         requests.tryEmit(Unit)
     }
 
-    // Keep verified-report loading independent so it never holds up a flood alert.
-    fun refresh(forceRefresh: Boolean = false) {
-        if (forceRefresh) requests.tryEmit(Unit)
-        if (reports.value.loading) return
-        viewModelScope.launch {
-            reports.value = reports.value.copy(loading = true, error = null)
-            try {
-                reports.value = Reports(items = FloodRepository.verifiedReports(forceRefresh))
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                reports.value = reports.value.copy(loading = false, error = error.toUiError())
-            }
-        }
+    fun retry() {
+        refreshAlerts()
+        reportRequests.tryEmit(Unit)
     }
 }
