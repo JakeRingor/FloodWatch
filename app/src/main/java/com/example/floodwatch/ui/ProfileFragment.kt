@@ -365,7 +365,7 @@ class ProfileFragment : Fragment() {
             try {
                 SupabaseClient.client.auth.resetPasswordForEmail(
                     email = email,
-                    redirectUrl = "com.example.floodwatch://reset-password"
+                    redirectUrl = SupabaseClient.RESET_PASSWORD_REDIRECT
                 )
                 Toast.makeText(requireContext(), "Reset link sent to $email", Toast.LENGTH_LONG).show()
             } catch (e: CancellationException) {

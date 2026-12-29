@@ -1,13 +1,13 @@
 # FloodWatch Android resident checklist
 
-Huling update: 2026-12-29 18:50 PHT · Priority 1/4 · signed 1.2.1 (4) installed; photo crash retest passed
+Huling update: 2026-12-30 · Priority 4 · Signed 1.2.2 (5): user confirmed Cloudflare verification and password change/login on phone. Published release unchanged.
 
 **HOLD: do not distribute signed v1.2 (3).** Photo analysis can abort the app. Previous read-only checks did not exercise capture.
 Ang mga nakaraang test ay ebidensiya para sa tinukoy na build at environment lamang. Hindi sila kapalit ng acceptance test sa signed release.
 
 [Project handover](FLOODWATCH_HANDOVER.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md)
 
-**Susunod (Priority 4):** Confirm wheel overlay and eligible CM estimate separately. Test submission and withdrawal only on isolated staging.
+**Susunod (Priority 4):** Owner to publish 1.2.2 as latest with the exact asset name FloodWatch.apk; recheck the QR download against the signed hash. Keep session persistence, exact deep-link routing, API 29–31 camera timeouts, API 36 cold start, incomplete API 33/35/37 and wheel/CM checks open.
 
 ### Siyam na test area
 
@@ -82,6 +82,11 @@ These features are implemented. Test them for regression rather than adding new 
 
 ## 🧪 Priority 4 — Final testing at release
 
+- [x] Local resident download ZIP and provisional static QR prepared for v1.2.1 (4).
+- [x] Verify public APK download against local signed APK and decode draft QR offline.
+- [x] Direct latest-release APK QR generated and decoded locally; supersedes Pages draft.
+- [ ] Scan direct QR and verify installation on phone before printing.
+
 ### 2026-12-29 18:29 PHT — Physical signed APK, no test submissions
 - [x] Installed APK matched the verified 1.2 release hash. On the existing session, Home, My Reports, Alerts, Profile and Report opened. Pending, Verified and All filters selected and loaded. Home restored after checks.
 - [x] Home and Report maps showed detail. Zoom in/out, pan, GPS recenter and numeric elevation observed. Weather values displayed; Temperature, Clouds and Rain controls activated. Cloud and rain data accuracy not verified.
@@ -102,10 +107,12 @@ These features are implemented. Test them for regression rather than adding new 
 
 Retest these on the appropriate authorized environment. Preserve the distinction between the QA variant and the signed release.
 
-- [ ] Kumpirmahin ang eksaktong destination ng mobile confirmation deep link (signup at email verification passed sa Test 1)
+- [x] Cloudflare email verification ng bagong resident account — user confirmed sa signed 1.2.2.
+- [ ] Kumpirmahin ang eksaktong destination ng mobile confirmation deep link.
 - [ ] Advanced session restore at role restrictions (login at logout passed sa Test 1)
 - [ ] Remember Me on/off pagkatapos ng restart; pagkatapos ng logout at paglipat ng account A → B, walang reports o notification history ni A sa private views ni B
-- [ ] Reset deep link, bagong password at pagtanggi sa dating password (Forgot Password passed sa Test 1)
+- [x] Password change, login gamit ang bagong password at pagtanggi sa dating password — user confirmed sa signed 1.2.2.
+- [ ] Kumpirmahin ang eksaktong reset deep link sa physical device.
 - [ ] Recheck actual camera, wheel detection and depth estimation on the signed release (earlier Test 3 passed on a different build).
 - [ ] Hiwalay na validation ng accuracy laban sa kilalang sukat
 - [ ] GPS accuracy at permissions
@@ -129,6 +136,26 @@ Retest these on the appropriate authorized environment. Preserve the distinction
 - [ ] Confirm beneficiary acceptance, support contacts, change window and rollback owner. Verify both bucket flags and access behavior after an approved transition. No deployment or live alerts are authorized by this checklist.
 
 ## Progress log
+
+**2026-12-30 · Priority 4 — pre-publication:** Decoded the existing QR and downloaded its target (HTTP 200). Still v1.2.1, not v1.2.2. Both APKs are 316,496,502 bytes; compare SHA-256, not file size. Local v1.2.2 matches the phone installation. Source backup and public APK publication are separate.
+
+**2026-12-30 · Priority 4:** User confirmed on signed 1.2.2 that Cloudflare verified a new account, password change succeeded, the new password worked and the old one was rejected. Exact app-return routes not separately observed. No publication or production changes by assistant.
+
+**2026-12-30 · Priority 4:** Verified release signature and installed v1.2.2 (5) over v1.2.1 (4) via adb install -r without clearing data. Installed base APK SHA-256 matched local file: b708530800336ed3cd98131dfd80cb89d714ecf10a86ced9ff60522796897286. No launch, live auth test or publication.
+
+**2026-12-30 · Priority 1/4 — v1.2.2 (5):** Resident signup now targets https://floodwatch-admin.pages.dev/email-verified.html. Forgot Password and Profile share the existing com.example.floodwatch://reset-password constant. Pre-edit files backed up locally. Isolated debug build: 87/87 unit tests, 7/7 offline landing page checks and 7/7 Android 14 emulator checks including signup, callback handling, session and entry regression, SDK login, Forgot Password and recovery UI. First harness stalled before signup; removing redundant pre-test session setup allowed two successful flows. Disposable GoTrue + Postgres + SMTP catcher rejected unconfirmed login and old password, accepted the new one. Redirect destination checked without following public URLs; landing page and Android handoff tested separately, not a live browser-to-app round trip. No live email, production settings, signing, push or publication. Profile reset button not separately exercised.
+
+**2026-12-30 · Priority 4 — stopped at user request.** Isolated debug v1.2.1 (4), not the public signed APK. 85 JVM tests passed. All 40 selected offline checks passed on APIs 26, 27, 28, 29, 30, 31, 32, 34 and 36 after reruns (26/34 offline Home initially skipped; 36 first instrumentation startup ANR before tests). Includes UI, local sessions, drafts, offline retry and bundled AI fixtures. Package-name example excluded for QA ID. Separate virtual camera capture passed on 27/28/36, timed out on 29/30/31 (cause unknown), interrupted on 32. Synthetic GPS passed on 27–31 and 36. API 33 interrupted, 35/37 not run. No live login, map tiles, report writes, realtime, push or full signed acceptance verified. Temporary QA builds, images and AVDs cleaned; logs retained locally.
+
+**2026-12-30 · Priority 4:** Gradle and signed APK v1.2.1 (4) both specify minimum API 26; APK includes ARMv7, ARM64, x86 and x86_64 native libraries. Static check only; full Android 8.0/8.1 functionality unverified.
+
+**2026-12-30 · Priority 4:** Resident distribution simplified to GitHub releases/latest/download/FloodWatch.apk. HTTP 200, full SHA-256 matched signed 1.2.1 (4). Both PNGs decoded correctly. Keep the same asset name for future latest releases. No deployment or phone test.
+
+**2026-12-30 · Priority 4:** Public GitHub link in Download-Site.zip returned HTTP 200, 316496502 bytes; full download SHA-256 matched signed v1.2.1 (4) and page checksum. Draft QR decoded locally to https://floodwatch-download.pages.dev/ (proposed only). No Pages deployment or live app testing performed.
+
+**2026-12-30 · Priority 4:** User screenshot shows public FloodWatch-Download repo with no releases. Updated local page and verified ZIP for VoidnessRez, tag v1.2.1 and FloodWatch.apk. Next: prepare release draft; public download, deployment and QR scan remain untested.
+
+**2026-12-30 · Priority 4:** Local apksigner verification passed; version 1.2.1 (4), min SDK 26 and APK hash match release record. ZIP integrity passed (index.html and logo.jpg only). Proposed hostname and GitHub release link not confirmed. No upload or deployment; scan, download and installation through this path untested.
 
 **2026-12-29 18:50 PHT · Priority 1/4:** Release notes aligned with the ONNX fix and successful phone retest. Admin source unchanged. Confirm wheel overlay and eligible depth measurements before acceptance. No hosted deployment.
 

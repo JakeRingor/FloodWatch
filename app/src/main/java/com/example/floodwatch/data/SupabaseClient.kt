@@ -15,7 +15,7 @@ object SupabaseClient {
     const val VERIFY_EMAIL_HOST = "verify-email"
     const val RESET_PASSWORD_HOST = "reset-password"
     const val VERIFY_EMAIL_REDIRECT =
-        "https://floodwatch-admin.x10.mx/email-verified.html"
+        "https://floodwatch-admin.pages.dev/email-verified.html"
     const val RESET_PASSWORD_REDIRECT = "$AUTH_SCHEME://$RESET_PASSWORD_HOST"
 
     private lateinit var _client: io.github.jan.supabase.SupabaseClient
