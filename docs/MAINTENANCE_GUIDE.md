@@ -1,0 +1,256 @@
+# FloodWatch Technical Maintenance Guide
+
+Technical procedures for the Android app, administrator web panel, Supabase backend, and notification service.
+
+**Android 1.2 (versionCode 3) · 29 December 2026**
+Converted from the 16 October 2026 Word edition. This revision reflects the signed candidate, not a completed production rollout. See the [handover](FLOODWATCH_HANDOVER.md) for test results and the [checklist](ANDROID_RESIDENT_CHECKLIST.md) for open work.
+
+This guide is for authorized maintainers. It explains what to check, how to investigate faults, how to protect data during change and recovery, and how to verify a release. It complements the FloodWatch User Guide; it does not replace emergency procedures or the organization’s approved deployment runbook.
+
+**Important:** Deployment-specific information such as the production admin URL, backup schedule, support contacts, hosting procedure, and recovery objectives must be confirmed by the project owner before this guide is used as a live operations manual.
+
+## Contents
+
+- [Chapter 1: Introduction and Responsibilities](#chapter-1-introduction-and-responsibilities)
+- [Chapter 2: Platform and Configuration](#chapter-2-platform-and-configuration)
+- [Chapter 3: Preventive Maintenance](#chapter-3-preventive-maintenance)
+- [Chapter 4: Monitoring and Incident Response](#chapter-4-monitoring-and-incident-response)
+- [Chapter 5: Backup and Recovery](#chapter-5-backup-and-recovery)
+- [Chapter 6: Change and Release Management](#chapter-6-change-and-release-management)
+- [Appendix A: Checklists and Command Reference](#appendix-a-checklists-and-command-reference)
+
+## Chapter 1: Introduction and Responsibilities
+
+### 1.1 Purpose and scope
+
+FloodWatch is a community flood-reporting and awareness app for Sta. Ana, Taytay, Rizal. Residents use an Android app to view verified reports and alerts and to submit flood reports. An authorized administrator uses a separate browser-based panel to review reports and manage alerts. This guide covers maintenance of both clients and their shared services.
+
+The maintenance scope includes Supabase Auth, Postgres tables and RLS policies, Storage buckets, Realtime subscriptions, Edge Functions, FCM delivery, Google Maps and Location, OpenWeather, and Open-Meteo elevation. The checked-in repository is evidence of intended configuration, not proof that a production environment is deployed identically.
+
+### 1.2 Who does what
+
+| **Role** | **Core responsibility** |
+|----|----|
+| Application maintainer | Maintain Android code, dependencies, build configuration, app permissions, release artifacts, and device tests. |
+| Backend maintainer | Maintain migrations, data integrity, RLS, Storage policies, Realtime, functions, backups, and recovery tests. |
+| Admin panel maintainer | Maintain the static web client, host configuration, authorized access, review workflow, and alert workflow. |
+| Incident lead | Classify impact, approve mitigation or rollback, coordinate communication, and close the incident record. |
+
+### 1.3 Operating rules
+
+- Use approved least-privilege accounts and a change record for production work.
+- Before modifying data or access rules, confirm the environment, backup state, expected impact, and rollback path.
+- Never put service-role keys, Firebase private keys, report photos, or personal data in source control or support tickets.
+- Treat community reports as situational information, not an official safety declaration or emergency dispatch.
+
+## Chapter 2: Platform and Configuration
+
+### 2.1 System overview
+
+The Android project is a Kotlin single-module app under app/. The companion admin web client is static HTML, CSS, and JavaScript under admin-web/. Both use Supabase. The Android client also uses Google Maps and Location, weather and elevation APIs, and Firebase Cloud Messaging for push notifications.
+
+| **Component** | **Repository location** | **Operational dependency** |
+|----|----|----|
+| Android | app/src/main/ and app/build.gradle.kts | Google services; Supabase; weather and elevation APIs; user permissions |
+| Admin web | admin-web/ | Static host; Supabase JavaScript client; authorized administrator account |
+| Database and Storage | supabase/migrations/ | Postgres schema, RLS, bucket policies, functions and Realtime publication |
+| Push delivery | supabase/functions/send-new-report-push/ | FCM, device_push_tokens, webhooks, Edge Function secrets |
+
+### 2.2 Build and secret configuration
+
+The reviewed app/build.gradle.kts declares application ID com.example.floodwatch, minimum SDK 26, compile/target SDK 37, versionName 1.2, and versionCode 3. The release build uses minification and resource shrinking. local.properties provides MAPS_API_KEY, OPENWEATHER_API_KEY, SUPABASE_URL, and SUPABASE_ANON_KEY. The Google Services plugin is applied when app/google-services.json exists.
+
+**Important:** The anon key is distributable only because RLS and Storage policies enforce access. Never substitute a service-role key in Android or the admin web client. Keep Firebase service-account JSON outside the repository and deliver it only through approved secret storage.
+
+### 2.3 Data flow and access control
+
+A resident report begins in the Android Report screen, which captures location and photo evidence. The Android client uploads an original and an annotated JPEG to the `flood-reports` bucket, then inserts a pending row in `flood_reports`. The observed depth category is separate from the optional AI estimate in centimeters. A missing estimate does not mean zero depth. The administrator reviews the row and selects a status such as VERIFIED, DISMISSED, INVALID_IMAGE, or INVALID_INFORMATION. Eligible pending reports can be withdrawn through the withdraw_own_pending_report RPC. Verified reports and active flood alerts are then read by resident screens.
+
+Relevant backend areas are public.user_profiles, public.flood_reports, public.flood_alerts, device_push_tokens, Storage buckets, Auth metadata, and Realtime. The SQL migration files define the intended access rules. Verify the applied migration state and test roles before any production release.
+
+### 2.4 Private photo access
+
+The app stores stable image references, not expiring links. Android requests a five-minute signed URL on each load. Reloading requests a fresh link; an idle view does not renew on a timer. The admin client downloads photos using the official’s authenticated session.
+
+The following expectations apply **after the staged policies and private bucket settings are both active**:
+
+| Test identity | Report photo | Profile photo |
+|---|---|---|
+| Owner | Own original and annotation | Own avatar, including replacement |
+| Other resident | Only the original for an active verified report, or the single image for a legacy report | No access to another resident’s avatar |
+| Authorized official | Report evidence for review | No access to another resident’s avatar through this role |
+| Anonymous | No public download or listing | No public download or listing |
+
+For a blank photo, check the configured origin, bucket, owner folder, filename, report status and current session. Compare the actual object with the stored reference. Do not log signed URLs or make the bucket public as a shortcut.
+
+### 2.5 Notifications
+
+The repository includes an Edge Function named send-new-report-push. The deployment notes specify INSERT webhooks for flood_reports and flood_alerts and an UPDATE webhook for flood_reports. FCM token registration requires the Android app to run with notification permission and an enabled preference. A notification fault can therefore originate in the app, token row, webhook, function, Firebase credential, or device permission.
+
+## Chapter 3: Preventive Maintenance
+
+### 3.1 Daily checks
+
+1. Confirm Android login and the admin page load against the intended backend. Use a designated test account, not a resident account.
+2. Check new Auth, database, API, Storage, Edge Function, and app crash errors. Record time and environment for any increase.
+3. Inspect the pending report queue and active alerts. Verify that an expired or inactive alert is not presented as current.
+4. Run a controlled end-to-end report test when operationally appropriate: submit, review, then confirm status in My Reports. Mark and clean up test data under the approved retention procedure.
+5. Check push delivery only on designated opted-in test devices. Do not create public test warnings for residents.
+
+### 3.2 Weekly checks
+
+- Review failed uploads and possible orphan images; investigate before deletion.
+- Review report status transitions, archive/trash activity, administrator access, and alert changes for unexpected actions.
+- Confirm a fresh read matches Realtime-driven screens after network disconnect and reconnect.
+- Review service quotas and utilization: Supabase database and Storage, Maps, OpenWeather, and FCM delivery errors.
+
+### 3.3 Monthly and pre-release checks
+
+- Verify backup completion and perform a staging restore test with recorded results.
+- Review dependencies, SDK behavior, API restrictions, and security advisories in staging before updates.
+- Test RLS and Storage with unauthenticated, resident, and administrator identities. A client-side hidden button is not an access control.
+- Run unit tests, lint, release-build installation, admin workflows, and notification checks.
+
+### 3.4 Health record
+
+A check is complete only when the operator records date and time, environment, app build, test identity, observed result, deviation, and tracking ticket. Do not include personal data in screenshots or logs attached to tickets.
+
+## Chapter 4: Monitoring and Incident Response
+
+### 4.1 Severity
+
+| **Level** | **Example** | **Initial response** |
+|----|----|----|
+| Critical | Data exposure, incorrect public warning, or most users unable to report | Stop unsafe action, alert incident lead, preserve evidence, consider an approved rollback. |
+| Major | Widespread login/report failure or loss of alerts/push | Scope affected component and recent changes; inspect logs and service status. |
+| Minor | Single-device UI issue or intermittent external-data failure | Gather reproducible steps, device version, permissions, network and API error. |
+
+### 4.2 Fault isolation
+
+| **Symptom** | **First checks** |
+|----|----|
+| Login or reset failure | Supabase Auth errors, email-confirmation policy, redirect/deep-link settings, network, and device clock. |
+| Report submission failure | Camera/location permissions, upload size/type, Storage policy, RLS insert policy, and database error. Check for an orphan object. |
+| Blank map or weather | Maps key restrictions, Google Play Services, OpenWeather quota/key, connectivity, and external-service status. |
+| Admin mutation denied | Account role, RLS policy, request payload, migration state, and database logs. Do not broaden RLS as a quick fix. |
+| Delayed verified report | Check verification, archive/deletion, Home’s 24-hour creation window and Alerts’ latest 100. Check Realtime publication, reconnect and the 30-second refresh while visible. Compare with a fresh authorized read. |
+| No push | Device permission and opt-in, FCM token, webhook event/authentication, Edge Function logs, and Firebase secret. |
+
+### 4.3 Recovery sequence
+
+1. Record the start time, affected versions, symptoms, last successful operation, and any recent change.
+2. Preserve relevant logs and data. Avoid manual SQL or Storage deletion until the affected records and authorization are understood.
+3. Isolate app, admin web, backend, push, or external service. Test a safe mitigation in staging when possible.
+4. Obtain approval for rollback or restoration. Verify dependent migrations and data compatibility first.
+5. Run the post-recovery smoke test and monitor errors. Document root cause, data impact, user communication, and prevention tasks.
+
+## Chapter 5: Backup and Recovery
+
+### 5.1 Backup scope
+
+Retain the release commit/tag, build inputs, migration history, and approved configuration inventory. A recoverable backend copy must cover Postgres data and schema, relevant roles/policies/functions, and Storage object bytes. Database-only recovery may leave report and profile image references broken. Also record Auth redirects/templates, webhooks, Edge Function revision and secrets inventory, Firebase configuration, and admin hosting settings. Record secret locations, not secret values.
+
+### 5.2 Restore safely
+
+1. Declare a data incident and freeze writes or deployment changes as directed by the incident lead.
+2. Choose a verified backup from before the fault. Estimate possible data loss and obtain approval.
+3. Restore into an isolated staging environment first. Validate row counts, migrations, Auth, RLS, sample reports, Storage objects, functions, and webhooks.
+4. Plan production cutover and communication. Restore database and Storage consistently, then deploy compatible functions and clients.
+5. Run resident and administrator smoke tests. Preserve original backups and incident evidence until closure.
+
+**Important:** Do not run a rollback SQL file or overwrite production simply because a file is present in supabase/rollback/. The repository does not establish a complete disaster-recovery procedure or an approved recovery point objective.
+
+### 5.3 Continuity during outage
+
+If the backend or external services are unavailable, mark live reports and alerts as unavailable through approved communication channels. Do not present stale map, weather, or risk information as proof that travel is safe. Follow official local emergency procedures independently of the app.
+
+## Chapter 6: Change and Release Management
+
+### 6.1 Plan the change
+
+Open a change record with reason, components, target project, migration list, test evidence, backup, rollback, owner, and maintenance window. Confirm the Supabase project reference and any static-host target before deployment. Keep production and staging credentials separate.
+
+### 6.2 Build and test
+
+From the repository root, use PowerShell. On a fresh checkout, install Git LFS first and restore the approved local configuration. Use a staging project for runtime tests.
+
+```powershell
+git lfs pull
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:lintRelease
+.\gradlew.bat :app:assembleDebugAndroidTest :app:assembleRelease
+```
+
+Building a test APK does not run device tests. This project’s ordinary release build is unsigned. Use Android Studio **Build → Generate Signed App Bundle or APK → APK → release** with the approved signing identity. Keep the keystore outside the repository and its password in a separate password manager. Never replace an established signing key just to fix an installation error.
+
+Verify the actual signed output using the SDK Build Tools on your PATH. Supply the path to the signed APK, not a debug build.
+
+```powershell
+$apk = Read-Host "Full path of signed APK"
+apksigner verify --verbose --print-certs "$apk"
+aapt dump badging "$apk"
+Get-FileHash -Algorithm SHA256 -LiteralPath $apk
+```
+
+Stop if verification fails, the package or signing certificate differs from the approved release, or the build is debuggable. The APK checksum identifies the file; the certificate fingerprint identifies the signer. Preserve local drafts before any uninstall. A debug-signed installation cannot be updated directly with the new release key.
+
+Test the signed release artifact on supported Android devices because shrinking is enabled. Test login, map, report capture/submission, My Reports, admin review, alert creation/deactivation, and notifications. Confirm RLS with distinct test roles. Review new SQL migrations in sequence and deploy only after staging validation and a fresh backup.
+
+### 6.3 Storage transition before deployment
+
+Treat the [private storage procedure](../supabase/rollout/image-privacy/README.md) as a separate change. Confirm compatible Android clients and the full hosted admin bundle first. Inventory old references, verify backups of both data and object bytes, and rehearse recovery on staging. The staged policy script is outside normal migrations and does not change bucket visibility. Its rollback restores broader permissions, not the bucket flags. Do not run either script without separate approval.
+
+### 6.4 Deploy and verify
+
+The following steps require an approved change window. Skip components that have not changed.
+
+1. Deploy the approved database migrations to the verified target. Record applied versions and any required data migration result.
+2. Deploy the Edge Function and webhooks when changed. Follow the [push setup guide](PUSH_NOTIFICATION_SETUP.md) and verify FCM secret availability without exposing it.
+3. Publish the admin web files through the approved hosting workflow. Confirm they point to the intended Supabase project.
+4. Distribute the signed Android release through the approved channel. Record commit, versionCode, versionName, signing identity, and artifact checksum.
+5. Run resident, admin, data-access, and push smoke tests. Monitor errors and report volume after release.
+
+**Important:** The official hosting URL, signing/distribution channel, production backup procedure, and exact deployment status are not established by repository files alone. Complete the project owner’s runbook before production release.
+
+## Appendix A: Checklists and Command Reference
+
+### A.1 Daily maintenance record
+
+| **Field** | **Entry** |
+|----|----|
+| Date and operator | ________ |
+| Environment and build | ________ |
+| Auth and API health | ________ |
+| Reports and alerts | ________ |
+| Storage and Realtime | ________ |
+| Push and Edge Function | ________ |
+| Exceptions and ticket | ________ |
+
+### A.2 Release acceptance
+
+| **Gate** | **Result** |
+|----|----|
+| Approved change and backup | Pass / Fail / N/A: ________ |
+| Unit tests and lint | Pass / Fail / N/A: ________ |
+| Signed release device test | Pass / Fail / N/A: ________ |
+| RLS and admin access | Pass / Fail / N/A: ________ |
+| Webhook and FCM test | Pass / Fail / N/A: ________ |
+| Rollback plan | Pass / Fail / N/A: ________ |
+| Post-deploy monitoring | Pass / Fail / N/A: ________ |
+
+### A.3 Key locations
+
+| **Purpose**            | **Path**                                        |
+|------------------------|-------------------------------------------------|
+| User-facing behavior   | Optional local user guide (not in Git)                            |
+| Architecture           | Optional local architecture notes (not in Git)                            |
+| Build and dependencies | app/build.gradle.kts; gradle/libs.versions.toml |
+| Database changes       | supabase/migrations/                            |
+| Push deployment        | docs/PUSH_NOTIFICATION_SETUP.md                 |
+| Admin panel            | admin-web/index.html; admin-web/app.js          |
+
+### A.4 Decisions to confirm
+
+- Official support contact, escalation owner, severity response times, and emergency communication channel.
+- Production backup frequency, retention, restore mechanism, recovery time objective, and recovery point objective.
+- Production admin URL, browser support, admin provisioning/revocation, and hosting owner.
+- Auth email-confirmation settings, approved retention/deletion policy, and status of all checked-in migrations.
