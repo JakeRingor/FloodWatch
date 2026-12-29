@@ -2,12 +2,24 @@
 
 Technical procedures for the Android app, administrator web panel, Supabase backend, and notification service.
 
-**Android 1.2.1 (versionCode 4) · 29 December 2026**
-Converted from the 16 October 2026 Word edition. This revision reflects the signed candidate, not a completed production rollout. See the [handover](FLOODWATCH_HANDOVER.md) for test results and the [checklist](ANDROID_RESIDENT_CHECKLIST.md) for open work.
+**Android v1.2.2 (versionCode 5) · Published · 30 December 2026**
 
-This guide is for authorized maintainers. It explains what to check, how to investigate faults, how to protect data during change and recovery, and how to verify a release. It complements the FloodWatch User Guide; it does not replace emergency procedures or the organization’s approved deployment runbook.
+For authorized maintainers. This Markdown revision supersedes the October Word edition. Use the [handover record](FLOODWATCH_HANDOVER.md#turnover-record) to assign owners, backup schedules, recovery targets and support contacts. The [master checklist](ANDROID_RESIDENT_CHECKLIST.md) records completed checks and limits. Chapter 6 and Appendix A are for future changes, not instructions to repeat v1.2.2 testing.
 
-**Important:** Deployment-specific information such as the production admin URL, backup schedule, support contacts, hosting procedure, and recovery objectives must be confirmed by the project owner before this guide is used as a live operations manual.
+## Current release and support routes
+
+- **Distribution:** The [resident QR destination](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk) follows the latest GitHub release. For a future update, keep the exact asset name `FloodWatch.apk` and mark the approved release **Latest**. Compare the download with the signed artifact by SHA-256, not rounded file size. The [v1.2.2 record](FLOODWATCH_HANDOVER.md#release-identity) contains the fixed download link, checksum and signer.
+- **Source:** [gurs](https://github.com/JakeRingor/FloodWatch/tree/gurs) records Android changes at `afff7c7` and official-account functions at `8bd6ab9`. A source push does not update the public APK or deploy either website.
+- **Admin outage:** Open [Cloudflare](https://floodwatch-admin.pages.dev/) first. If only that host is unavailable, use [x10Hosting](https://floodwatch-admin.x10.mx/) manually. Both use the same Supabase data. Switching hosts neither restores data nor redirects existing links. Check the current record before repeating an action.
+
+| Symptom | Route and first check |
+|---|---|
+| Resident confirmation fails | v1.2.2 requests `https://floodwatch-admin.pages.dev/email-verified.html`. The Android return link uses `com.example.floodwatch://verify-email`. Keep legacy callbacks for older clients. |
+| Forgot Password or Profile reset fails | Both use `com.example.floodwatch://reset-password`. Check the Auth redirect allowlist and Android link handling, not the official invitation service. |
+| Official confirmation or recovery fails | Match the initiating host and exact path: `/admin-account.html?mode=confirm` or `/admin-account.html?mode=reset`. Retain both hosts in the allowlist. |
+| Official invitation does not arrive | Main Admin: check pending status and delivery logs separately from resident Auth mail. A new invite invalidates the previous unused link. Never paste invitation links or tokens into incident reports. |
+
+**Official accounts:** The deployment record lists `send-official-invitation` v5 and `delete-official-account` v4. Preserve JWT verification, Main Admin authorization and the exact origins in `supabase/functions/_shared/admin-origin.mjs`. Both hosts delivered invitations; no live deletion was performed. See [official account procedures](MULTI_OFFICIALS_LIVE.md).
 
 ## Contents
 
@@ -58,7 +70,7 @@ The Android project is a Kotlin single-module app under app/. The companion admi
 
 ### 2.2 Build and secret configuration
 
-The reviewed app/build.gradle.kts declares application ID com.example.floodwatch, minimum SDK 26, compile/target SDK 37, versionName 1.2.1, and versionCode 4. The release build uses minification and resource shrinking. local.properties provides MAPS_API_KEY, OPENWEATHER_API_KEY, SUPABASE_URL, and SUPABASE_ANON_KEY. The Google Services plugin is applied when app/google-services.json exists.
+The reviewed app/build.gradle.kts declares application ID com.example.floodwatch, minimum SDK 26, compile/target SDK 37, versionName 1.2.2, and versionCode 5. The release build uses minification and resource shrinking. local.properties provides MAPS_API_KEY, OPENWEATHER_API_KEY, SUPABASE_URL, and SUPABASE_ANON_KEY. The Google Services plugin is applied when app/google-services.json exists.
 
 **Important:** The anon key is distributable only because RLS and Storage policies enforce access. Never substitute a service-role key in Android or the admin web client. Keep Firebase service-account JSON outside the repository and deliver it only through approved secret storage.
 
@@ -171,7 +183,7 @@ If the backend or external services are unavailable, mark live reports and alert
 
 Open a change record with reason, components, target project, migration list, test evidence, backup, rollback, owner, and maintenance window. Confirm the Supabase project reference and any static-host target before deployment. Keep production and staging credentials separate.
 
-### 6.2 Build and test
+### 6.2 Build and test a future release
 
 From the repository root, use PowerShell. On a fresh checkout, install Git LFS first and restore the approved local configuration. Use a staging project for runtime tests.
 
@@ -196,9 +208,9 @@ Stop if verification fails, the package or signing certificate differs from the 
 
 Test the signed release artifact on supported Android devices because shrinking is enabled. Test login, map, report capture/submission, My Reports, admin review, alert creation/deactivation, and notifications. Confirm RLS with distinct test roles. Review new SQL migrations in sequence and deploy only after staging validation and a fresh backup.
 
-### 6.3 Storage transition before deployment
+### 6.3 Separate decision: photo privacy and storage
 
-Treat the [private storage procedure](../supabase/rollout/image-privacy/README.md) as a separate change. Confirm compatible Android clients and the full hosted admin bundle first. Inventory old references, verify backups of both data and object bytes, and rehearse recovery on staging. The staged policy script is outside normal migrations and does not change bucket visibility. Its rollback restores broader permissions, not the bucket flags. Do not run either script without separate approval.
+Both photo buckets were public at the last recorded review. Private access was exercised in isolated staging only. Record the privacy decision and interim safeguards before collecting sensitive images. Treat the [private storage procedure](../supabase/rollout/image-privacy/README.md) as a separate change. Confirm compatible Android clients and the full hosted admin bundle first. Inventory old references, verify backups of both data and object bytes, and rehearse recovery on staging. The staged policy script is outside normal migrations and does not change bucket visibility. Its rollback restores broader permissions, not the bucket flags. Do not run either script without separate approval.
 
 ### 6.4 Deploy and verify
 
@@ -210,7 +222,7 @@ The following steps require an approved change window. Skip components that have
 4. Distribute the signed Android release through the approved channel. Record commit, versionCode, versionName, signing identity, and artifact checksum.
 5. Run resident, admin, data-access, and push smoke tests. Monitor errors and report volume after release.
 
-**Important:** The official hosting URL, signing/distribution channel, production backup procedure, and exact deployment status are not established by repository files alone. Complete the project owner’s runbook before production release.
+Record the approved change, actual deployment targets, rollback owner and outcome in the maintenance log. Do not store passwords, private keys or personal data in that log.
 
 ## Appendix A: Checklists and Command Reference
 
@@ -226,7 +238,7 @@ The following steps require an approved change window. Skip components that have
 | Push and Edge Function | ________ |
 | Exceptions and ticket | ________ |
 
-### A.2 Release acceptance
+### A.2 Future release acceptance
 
 | **Gate** | **Result** |
 |----|----|
@@ -253,5 +265,5 @@ The following steps require an approved change window. Skip components that have
 
 - Official support contact, escalation owner, severity response times, and emergency communication channel.
 - Production backup frequency, retention, restore mechanism, recovery time objective, and recovery point objective.
-- Production admin URL, browser support, admin provisioning/revocation, and hosting owner.
+- Ownership of both admin hosts, browser support, and responsibility for provisioning and revoking access.
 - Auth email-confirmation settings, approved retention/deletion policy, and status of all checked-in migrations.

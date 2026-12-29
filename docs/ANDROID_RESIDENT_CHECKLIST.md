@@ -1,13 +1,28 @@
 # FloodWatch Android resident checklist
 
-Huling update: 2026-12-30 · Priority 4 · Signed 1.2.2 (5): user confirmed Cloudflare verification and password change/login on phone. Published release unchanged.
+Huling update: 2026-12-30 · Priority 4 · **v1.2.2 (Build 5) — published.** Handa na ang dokumentasyon; hiwalay ang pormal na pagtanggap ng barangay.
 
-**HOLD: do not distribute signed v1.2 (3).** Photo analysis can abort the app. Previous read-only checks did not exercise capture.
-Ang mga nakaraang test ay ebidensiya para sa tinukoy na build at environment lamang. Hindi sila kapalit ng acceptance test sa signed release.
+[Project handover](FLOODWATCH_HANDOVER.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md) · [Signed v1.2.2 APK](https://github.com/VoidnessRez/FloodWatch-Download/releases/download/v1.2.2/FloodWatch.apk)
 
-[Project handover](FLOODWATCH_HANDOVER.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md)
+**Susunod:** Pagkasunduan ang privacy ng mga larawan at itala ang mga responsable sa access, backup at suporta. Gamitin ang [turnover record](FLOODWATCH_HANDOVER.md#turnover-record) sa orientation. Hindi kailangang ulitin ang mga naipasang test para lang makumpleto ang dokumentasyon.
 
-**Susunod (Priority 4):** Owner to publish 1.2.2 as latest with the exact asset name FloodWatch.apk; recheck the QR download against the signed hash. Keep session persistence, exact deep-link routing, API 29–31 camera timeouts, API 36 cold start, incomplete API 33/35/37 and wheel/CM checks open.
+### Turnover · mga natapos
+
+- [x] **Priority 1 — Functionality:** Kinumpirma ng may-ari ang Cloudflare email verification, pagpapalit ng password, pagtanggap ng bago at pagtanggi sa luma. Parehong dumating sa Gmail ang invitations mula sa Cloudflare at x10Hosting.
+- [x] **Priority 2 — UI:** Naipatupad ang anim na bilingual na antas ng baha. Hiwalay ang obserbasyon ng residente at ang opsyonal na AI estimate sa cm.
+- [x] **Priority 3 — Optional:** Ipinagpaliban ang mga karagdagang feature. Hindi kailangan ng bagong development cycle para sa turnover.
+- [x] **Priority 4 — Release:** Signed v1.2.2 installed over v1.2.1. Tugma ang buong APK mula sa [kasalukuyang QR](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk) sa na-install na file. Nasa gurs ang Android changes at dalawang Edge Functions. Na-update ang tatlong dokumento.
+- [x] Nakatalang v1.2.2 QA: 87 unit tests, 7 Android checks at 7 offline verification-page checks. Tingnan ang progress log para sa saklaw ng bawat run. Huwag ipamahagi ang v1.2 (Build 3) dahil sa photo-analysis crash.
+
+### Para sa pagpirma at turnover
+
+- [ ] **Privacy:** Itala ang desisyon sa report at profile photos. Public ang dalawang bucket sa huling naitalang review; hindi ito kasalukuyang kumpirmasyon. Walang awtomatikong paglipat sa private storage.
+- [ ] **Access at recovery:** Italaga ang Main Admin, maintenance contact at backup owner. Itala ang recovery procedure, iskedyul ng backup, retention at rollback owner. Huwag ilagay ang password o signing key sa dokumento.
+- [ ] **Orientation:** Ipakita ang QR, pagreport, pag-review at tamang paggamit ng alerts. Itala ang natanggap na access, mga limitasyon, petsa at pagpirma ng beneficiary.
+
+### Naunang ebidensiya at mga limitasyon
+
+Ang mga hindi naka-check sa ibaba ay mga tiyak na puwang sa ebidensiya o follow-up kapag may pagbabago o insidente. Hindi ito panibagong full testing plan. Ang resulta ng dating bersyon o emulator ay hindi awtomatikong resulta ng signed v1.2.2.
 
 ### Siyam na test area
 
@@ -82,10 +97,8 @@ These features are implemented. Test them for regression rather than adding new 
 
 ## 🧪 Priority 4 — Final testing at release
 
-- [x] Local resident download ZIP and provisional static QR prepared for v1.2.1 (4).
-- [x] Verify public APK download against local signed APK and decode draft QR offline.
-- [x] Direct latest-release APK QR generated and decoded locally; supersedes Pages draft.
-- [ ] Scan direct QR and verify installation on phone before printing.
+- [x] Direct GitHub QR ang ginagamit, hindi ang lumang draft na Cloudflare download page. Na-verify ang download at checksum.
+- [ ] Hindi pa naitala ang pag-install mula sa browser gamit ang phone camera scan. Iba ito sa nakumpletong in-place update.
 
 ### 2026-12-29 18:29 PHT — Physical signed APK, no test submissions
 - [x] Installed APK matched the verified 1.2 release hash. On the existing session, Home, My Reports, Alerts, Profile and Report opened. Pending, Verified and All filters selected and loaded. Home restored after checks.
@@ -94,7 +107,7 @@ These features are implemented. Test them for regression rather than adding new 
 - [x] No fatal exception or Maps authorization failure in the sampled app logs. One graphics snapshot: 32 janky frames out of 2,188; not a sustained performance test. Separate offline JVM regression: 85/85.
 - [ ] Capture, framing after shutter and device AI inference skipped at owner request. No login/logout, settings changes, real uploads, withdrawals, admin mutations or live notifications performed. Production backend configured; previous emulator tests do not replace physical staging tests.
 
-### Verified locally
+### Earlier evidence · v1.2.1 and staging
 
 - [x] Source branch: `gurs`. The v1.2.1 fix supersedes the v1.2 baseline at `0ba1334`. Use Git LFS for the wheel model. Restore approved local configuration separately.
 - [x] 85/85 debug JVM tests passed and the instrumentation package built. Release lint reported no issues after ten fixes and one documented LiteRT version exception. Version 1.4.2 retains 32-bit x86 JNI support absent in 2.5.0.
@@ -103,7 +116,7 @@ These features are implemented. Test them for regression rather than adding new 
 - [x] Profile replacement, logout, cross-account denial and owner restoration passed with synthetic images. A 300-second URL expired; a fresh load succeeded. This is renewal on load, not a background timer.
 - [x] Earlier read-only comparison matched 29 migration versions. This is not proof of current production state or approval to change bucket visibility.
 
-### Device and service acceptance
+### Device and service evidence · remaining details
 
 Retest these on the appropriate authorized environment. Preserve the distinction between the QA variant and the signed release.
 
@@ -126,7 +139,7 @@ Retest these on the appropriate authorized environment. Preserve the distinction
 - [ ] 24-hour report expiry sa risk at map, kasama ang pag-check na nananatili ang history
 - [ ] Theme switching, persistence at iba't ibang Android versions at screen sizes
 
-### Before deployment
+### Reference for future changes and recovery
 
 - [ ] Verify recovery of the signing key without sharing it. Confirm signer, version, release channel and developer registration. A differently signed debug build cannot receive this APK as an in-place update.
 - [ ] Verify clean installation and a supported upgrade separately. Confirm session and data retention. Never discard drafts to resolve a signing conflict.
@@ -136,6 +149,12 @@ Retest these on the appropriate authorized environment. Preserve the distinction
 - [ ] Confirm beneficiary acceptance, support contacts, change window and rollback owner. Verify both bucket flags and access behavior after an approved transition. No deployment or live alerts are authorized by this checklist.
 
 ## Progress log
+
+**2026-12-30 · Priority 4 — documentation only:** Aligned the checklist, handover and maintenance guide with v1.2.2 (5), the direct APK QR, official email delivery and deployed function versions. Earlier results retained; no tests rerun or production changes. Next: privacy decision, support assignments and beneficiary sign-off.
+
+**2026-12-30 · Priority 4 — turnover review:** Compared the local checklist with handover, maintenance and official-account records. Prioritized remaining acceptance work. No new device tests, production access, publication or push.
+
+**2026-12-30 · Priority 4 — published:** Both QR PNGs decoded to the GitHub latest asset URL, which redirected to v1.2.2/FloodWatch.apk. HTTP 200, 316,496,502 bytes. Full download SHA-256 b708530800336ed3cd98131dfd80cb89d714ecf10a86ced9ff60522796897286 matched the locally verified release APK and prior device install. No physical scan or browser installation in this check.
 
 **2026-12-30 · Priority 4 — pre-publication:** Decoded the existing QR and downloaded its target (HTTP 200). Still v1.2.1, not v1.2.2. Both APKs are 316,496,502 bytes; compare SHA-256, not file size. Local v1.2.2 matches the phone installation. Source backup and public APK publication are separate.
 

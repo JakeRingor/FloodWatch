@@ -1,14 +1,27 @@
 # FloodWatch project handover
 
-**29 December 2026 · Android 1.2.1 (versionCode 4) · Priority 4**
+**30 December 2026 · Android v1.2.2 (versionCode 5) · Published**
 
-**Use 1.2.1 (4), not 1.2 (3).** The earlier build crashed during photo analysis. Keep the ONNX Runtime JNI rule in `app/proguard-rules.pro`. The signed update matched the installed APK and the owner reported no crash on retest. Wheel overlay, depth accuracy and full staging acceptance remain separate checks. Production rollout is on hold.
+For the residents and barangay staff of Sta. Ana, Taytay, Rizal. The signed Android application is available now. This record documents delivery; it does not certify formal beneficiary acceptance.
 
-[Master checklist](ANDROID_RESIDENT_CHECKLIST.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md) · [Storage transition](../supabase/rollout/image-privacy/README.md)
+[Master checklist](ANDROID_RESIDENT_CHECKLIST.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md) · [Official accounts](MULTI_OFFICIALS_LIVE.md)
+
+## What the barangay receives
+
+| Audience | Entry point | What to do |
+|---|---|---|
+| Residents | [Latest APK — same destination as the QR](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk) | Use an Android 8.0+ phone. Open FloodWatch.apk, follow Android prompts, register and confirm the email. Ask the maintainer for help if installation is blocked. |
+| Officials | [Cloudflare primary](https://floodwatch-admin.pages.dev/) · [x10Hosting backup](https://floodwatch-admin.x10.mx/) | Sign in with an individual official account. Check existing reports and alerts before making changes. Both sites use the same backend. |
+| Main Admin | Manage Officials | Invite each official privately. A new invitation for the same email invalidates the previous unused link. Revoke unused test invitations. Delivery is not proof of role activation. |
+| Maintainer | [Source on gurs](https://github.com/JakeRingor/FloodWatch/tree/gurs) · [v1.2.2 release](https://github.com/VoidnessRez/FloodWatch-Download/releases/tag/v1.2.2) | Android changes: `afff7c7`. Official functions: `8bd6ab9`. Source and public APK releases are separate. |
+
+**During orientation:** Show residents how to report from a safe location, distinguish observed depth from AI estimates, and check My Reports, Home and Alerts. Show staff how to review reports and manage alert expiry using examples, not live test alerts. If a report appears missing, check My Reports before submitting again.
+
+**What changed:** New resident signup confirmations use Cloudflare. Password recovery still returns to the Android app. The owner confirmed verification and password changes on the phone. Both official dashboards delivered invitations to the test inbox. No production account was deleted.
 
 ## Start here on another PC
 
-1. Open the existing FloodWatch repository or clone the **gurs** branch with Git LFS installed. Check for versionCode 4 or newer. Commit `0ba1334` predates the photo crash fix.
+1. Open the existing FloodWatch repository or clone the **gurs** branch with Git LFS installed. For this release, confirm versionName 1.2.2 and versionCode 5. Commit `0ba1334` predates the photo crash fix.
 2. Check the working tree before editing. Preserve uncommitted work. Back up affected files outside Git before UI changes. Never discard local changes to match this snapshot.
 3. Restore approved local configuration for the intended environment. Android needs SDK 37, the Gradle wrapper, a compatible JDK and the property names in [the maintenance guide](MAINTENANCE_GUIDE.md). Never copy credentials into a chat or commit the local configuration. Check the Firebase project separately.
 4. Use an isolated backend and synthetic accounts for QA. Confirm the client URL, package, notification settings, device target and absence of production delivery before opening an app or submitting anything. Stop if isolation cannot be verified.
@@ -29,11 +42,11 @@ Check that all three models are real binary files under `app/src/main/assets/`: 
 | Check | Verified result |
 |---|---|
 | Android package | `com.example.floodwatch` · min SDK 26 · target 37 |
-| Artifact | Signed release `FloodWatch.apk` · 316,496,502 bytes · APK signature v2 · no debug or test-only flag |
-| APK SHA-256 | `7560cab9d35eb8448078b3f8f760caacf0cdc74548d7b7712d2fbd24a895660d` |
-| Public signer SHA-256 | `9bac60550d17a0a61ad32f4c37647d3d454b9fb4395f1964801e1c3dd33cf1f8` |
-| Native libraries | LiteRT and ONNX present for ARMv7, ARM64, x86 and x86_64. Three model files matched their sources. |
-| Rebuild checks | 85/85 debug JVM tests passed. Release lint reported no issues after ten fixes and one documented dependency exception. LiteRT 1.4.2 retains 32-bit x86 support missing from 2.5.0. |
+| Version | v1.2.2 · Build 5 · Android 8.0 or later; not all device models tested |
+| Artifact | [Signed FloodWatch.apk](https://github.com/VoidnessRez/FloodWatch-Download/releases/download/v1.2.2/FloodWatch.apk) · 316,496,502 bytes · installed over v1.2.1 |
+| APK SHA-256 | `b708530800336ed3cd98131dfd80cb89d714ecf10a86ced9ff60522796897286` |
+| Public signer SHA-256 | `9bac60550d17a0a61ad32f4c37647d3d454b9fb4395f1964801e1c3dd33cf1f8` (release certificate on record) |
+| Existing evidence | 87 unit tests, 7 emulator checks on Android 14 and 7 offline verification-page checks passed. QR download matched the signed APK and phone installation. |
 
 The two SHA-256 values serve different purposes: compare the **file** hash when copying this APK, and the **certificate** fingerprint when verifying future releases. The old debug certificate differs. Do not uninstall the debug app before protecting unsent reports and local drafts. Prefer a clean test device.
 
@@ -46,27 +59,28 @@ Verify that the approved release key can be recovered from an encrypted backup. 
 | 1. Functionality | Verified reports refresh on subscription, reconnect and change, with a 30-second fallback while visible. Shared reports prefer original photos. | Check actual two-device delivery and recovery on a real network. Validate depth estimates against measured water levels. |
 | 2. UI redesign | Camera preview and JPEG share a viewport. The capture controls are outside the image. The form has six bilingual observed-depth choices. | Compare all four image edges before and after capture in both orientations. Test larger text and both themes. |
 | 3. Optional features | Existing features stay in scope for regression testing. | Defer new features unless requested. |
-| 4. Final testing and release | Local signing, build checks and isolated private-media workflow passed. | Physical acceptance, distribution registration, old-client transition, hosted admin parity, recovery plan and approval. |
+| 4. Final testing and release | Signed APK published and QR download verified. | Record ownership, recovery, media privacy decision and beneficiary acceptance. |
 
 The selected depth is a resident observation, not the AI result. Keep the choices from ankle through above-waist separate from the photo annotation. Use one eligible wheel only. A preview circle is not enough to report centimeters. Never infer zero depth from a missing estimate.
 
-## Next test session
+## Turnover record
 
-Keep this nine-test order in the tracker. Record the build, environment, device, evidence and outcome for each check. Do not reuse a previous pass for an untested build.
+Complete this table with the beneficiary. Record roles or approved contact references only. Transfer access separately; do not paste passwords, private links, personal records or keys here.
 
-| # | Area | What to check next |
-|---|---|---|
-| 1 | Authentication | Sign-in, confirmation and reset links, restart, logout and account switch. Preserve resident and official role boundaries. |
-| 2 | Profile picture | Pick a real image, replace it, switch accounts and confirm that cached pixels and private reads do not cross accounts. |
-| 3 | Report flood and AI | Capture from a safe location, compare framing, confirm GPS and permissions, then check observed depth, wheel annotation and withheld estimates. |
-| 4 | My Reports | Restore a draft after rotation and process death. Interrupt an upload, retry once and check for duplicates. Test withdrawal. |
-| 5 | Dashboard and Maps | Verify map rendering, recenter and the 24-hour report window. Check the Maps configuration against the intended signing certificate. |
-| 6 | Mobile to admin | Submit as one staging resident, verify as an official and check visibility as another resident. Test archive and restoration. |
-| 7 | Alerts and notifications | Time verification to visible list and map marker. Test reconnect, expiry and opt-in delivery only to designated staging devices. |
-| 8 | Profile and settings | Check preferences, privacy and session recovery across restarts and account changes. |
-| 9 | Performance | Measure launch, map and photo latency, memory, battery and slow-network behavior on the actual device. |
+| Decision or receipt | Assigned person / date / reference |
+|---|---|
+| Barangay representative and Main Admin; individual access received | __________________ |
+| Maintainer and escalation channel for login, reports or alert failures | __________________ |
+| Custodians for Supabase, both hosts, GitHub, Firebase and Google Maps | __________________ |
+| Signing-key custodian and separate encrypted recovery location | __________________ |
+| Backup schedule, retention, restore and rollback owner | __________________ |
+| Photo privacy decision, interim controls, responsible owner and due date | __________________ |
+| Orientation completed; materials and known limitations acknowledged | __________________ |
+| Beneficiary acceptance and date; outstanding actions | __________________ |
 
-If the signed artifact points to production, do **not** use it for a staging submission. Use a separately configured QA build and label its results accordingly. Do not send a live alert, publish a build, change bucket visibility or modify hosted services without explicit approval.
+**Media privacy is a separate decision.** Both buckets were public at the last recorded check. Do not assume a signed URL makes a public bucket private. Document the approved policy and any interim controls before collecting sensitive resident photos. See the [storage procedure](../supabase/rollout/image-privacy/README.md). Nothing in this guide authorizes production changes.
+
+**Known limits:** The prior v1.2.1 camera automation timed out on Android 10–12 emulators. The cause is unconfirmed. Known-depth accuracy, physical QR installation from the browser and full device coverage are not established. The app is not a guarantee that a route is safe. Use the checklist for targeted follow-up, not a repeat of every completed test.
 
 ## Evidence and limits
 
