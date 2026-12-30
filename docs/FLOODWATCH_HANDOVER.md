@@ -59,7 +59,7 @@ Verify that the approved release key can be recovered from an encrypted backup. 
 | 1. Functionality | Verified reports refresh on subscription, reconnect and change, with a 30-second fallback while visible. Shared reports prefer original photos. | Check actual two-device delivery and recovery on a real network. Validate depth estimates against measured water levels. |
 | 2. UI redesign | Camera preview and JPEG share a viewport. The capture controls are outside the image. The form has six bilingual observed-depth choices. | Compare all four image edges before and after capture in both orientations. Test larger text and both themes. |
 | 3. Optional features | Existing features stay in scope for regression testing. | Defer new features unless requested. |
-| 4. Final testing and release | Signed APK published and QR download verified. | Record ownership, recovery, media privacy decision and beneficiary acceptance. |
+| 4. Final testing and release | Signed APK published, QR download verified, production storage private and targeted photo checks passed. | Record ownership, recovery and beneficiary acceptance. |
 
 The selected depth is a resident observation, not the AI result. Keep the choices from ankle through above-waist separate from the photo annotation. Use one eligible wheel only. A preview circle is not enough to report centimeters. Never infer zero depth from a missing estimate.
 
@@ -74,11 +74,13 @@ Complete this table with the beneficiary. Record roles or approved contact refer
 | Custodians for Supabase, both hosts, GitHub, Firebase and Google Maps | __________________ |
 | Signing-key custodian and separate encrypted recovery location | __________________ |
 | Backup schedule, retention, restore and rollback owner | __________________ |
-| Photo privacy decision, interim controls, responsible owner and due date | __________________ |
+| Person responsible for photo access, retention and privacy requests | __________________ |
 | Orientation completed; materials and known limitations acknowledged | __________________ |
 | Beneficiary acceptance and date; outstanding actions | __________________ |
 
-**Media privacy is a separate decision.** Both buckets were public at the last recorded check. Do not assume a signed URL makes a public bucket private. Document the approved policy and any interim controls before collecting sensitive resident photos. See the [storage procedure](../supabase/rollout/image-privacy/README.md). Nothing in this guide authorizes production changes.
+**Production photos are private as of 30 December 2026.** Both `flood-reports` and `profile-images` have public access turned off. Residents can still see the original photo for an active verified report in Alerts. The reporter can see the annotated version in My Reports. Profile pictures are for their owners. Officials should use their own accounts to review report photos, not share image links.
+
+**Targeted verification passed.** On a physical Android phone running v1.2.2 (Build 5), the custom profile picture, My Reports photo and another resident’s verified photo were visible. An Official also saw the verified report thumbnail on Cloudflare in Brave. These were viewing checks, not a new upload or a test of every access restriction.
 
 **Known limits:** The prior v1.2.1 camera automation timed out on Android 10–12 emulators. The cause is unconfirmed. Known-depth accuracy, physical QR installation from the browser and full device coverage are not established. The app is not a guarantee that a route is safe. Use the checklist for targeted follow-up, not a repeat of every completed test.
 
@@ -87,7 +89,7 @@ Complete this table with the beneficiary. Record roles or approved contact refer
 - **Synchronization:** Six synthetic realtime runs measured 133–165 ms to Home data and 172–576 ms to the Alerts list. With events withheld, each screen caught up in about 28 seconds. The measurements exclude real map drawing, push delivery and production network latency.
 - **Private media:** Local Docker Auth, Postgres, PostgREST and Storage ran with private test buckets. Android uploaded two synthetic photos. Local Edge displayed the official preview and verified the report. Another resident could read the original only after verification. The verification test polled the feed; it was not a Realtime timing test.
 - **Profile and expiry:** The emulator used a synthetic image in the profile upload flow, not the system picker. Replacement, account isolation and owner restoration passed. A 300-second link failed after 306 seconds; a fresh link worked. Android displayed the fixture on fresh loads before and after expiry.
-- **Deployment:** An earlier read-only comparison matched 29 migration versions. Both production buckets were public at that check. This is historical evidence, not a current status guarantee. The policy preparation script is outside migrations. Rehearse recovery and check compatibility before seeking cutover approval.
+- **Recovery scope:** The local backup covers bucket settings and access policies only. It does not contain resident photos or a database dump. Assign a recovery owner and agree on backup retention and restoration procedures. See [private photo access](MAINTENANCE_GUIDE.md#24-private-photo-access).
 
 ## Where to continue
 

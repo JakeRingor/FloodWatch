@@ -84,7 +84,11 @@ Relevant backend areas are public.user_profiles, public.flood_reports, public.fl
 
 The app stores stable image references, not expiring links. Android requests a five-minute signed URL on each load. Reloading requests a fresh link; an idle view does not renew on a timer. The admin client downloads photos using the official’s authenticated session.
 
-The following expectations apply **after the staged policies and private bucket settings are both active**:
+**Production baseline · 30 December 2026, 10:41 PHT:** Both `flood-reports` and `profile-images` returned `public=false`. Row-level security was enabled on `storage.objects` and `public.flood_reports`. Seven Storage policies remained. The authorized report read policy replaced broad public reads; report overwrites were removed. Profile owner rules and upload limits were retained.
+
+**Targeted display checks passed after the change:** Android v1.2.2 (Build 5) on a physical phone showed the custom avatar, annotated My Reports image and another account’s verified photo in Alerts. Cloudflare in Brave showed the verified thumbnail under the Official role. The checks did not cover x10Hosting, new uploads or anonymous access in production.
+
+Expected access by role (not a list of completed production tests):
 
 | Test identity | Report photo | Profile photo |
 |---|---|---|
@@ -208,9 +212,11 @@ Stop if verification fails, the package or signing certificate differs from the 
 
 Test the signed release artifact on supported Android devices because shrinking is enabled. Test login, map, report capture/submission, My Reports, admin review, alert creation/deactivation, and notifications. Confirm RLS with distinct test roles. Review new SQL migrations in sequence and deploy only after staging validation and a fresh backup.
 
-### 6.3 Separate decision: photo privacy and storage
+### 6.3 Maintaining private storage
 
-Both photo buckets were public at the last recorded review. Private access was exercised in isolated staging only. Record the privacy decision and interim safeguards before collecting sensitive images. Treat the [private storage procedure](../supabase/rollout/image-privacy/README.md) as a separate change. Confirm compatible Android clients and the full hosted admin bundle first. Inventory old references, verify backups of both data and object bytes, and rehearse recovery on staging. The staged policy script is outside normal migrations and does not change bucket visibility. Its rollback restores broader permissions, not the bucket flags. Do not run either script without separate approval.
+Keep both buckets private. The [storage rollout notes](../supabase/rollout/image-privacy/README.md) describe the original staging procedure, not current production status. The policy script is outside normal migrations. Do not rerun it during routine releases. Its rollback restores broader permissions without changing bucket visibility.
+
+The approved local backup covered settings and policies only. For future recovery, arrange authorized backups of database records and object contents separately. Rehearse in staging before a restore. Check both visibility flags and role policies after recovery. Never reopen public access to fix an older client; direct users to the compatible release.
 
 ### 6.4 Deploy and verify
 

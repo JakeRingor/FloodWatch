@@ -4,7 +4,7 @@ Huling update: 2026-12-30 · Priority 4 · **v1.2.2 (Build 5) — published.** H
 
 [Project handover](FLOODWATCH_HANDOVER.md) · [Technical maintenance guide](MAINTENANCE_GUIDE.md) · [Signed v1.2.2 APK](https://github.com/VoidnessRez/FloodWatch-Download/releases/download/v1.2.2/FloodWatch.apk)
 
-**Susunod:** Pagkasunduan ang privacy ng mga larawan at itala ang mga responsable sa access, backup at suporta. Gamitin ang [turnover record](FLOODWATCH_HANDOVER.md#turnover-record) sa orientation. Hindi kailangang ulitin ang mga naipasang test para lang makumpleto ang dokumentasyon.
+**Susunod:** Itala ang mga responsable sa access, backup at suporta. Gamitin ang [turnover record](FLOODWATCH_HANDOVER.md#turnover-record) sa orientation. Hindi kailangang ulitin ang mga naipasang test para lang makumpleto ang dokumentasyon.
 
 ### Turnover · mga natapos
 
@@ -16,7 +16,8 @@ Huling update: 2026-12-30 · Priority 4 · **v1.2.2 (Build 5) — published.** H
 
 ### Para sa pagpirma at turnover
 
-- [ ] **Privacy:** Itala ang desisyon sa report at profile photos. Public ang dalawang bucket sa huling naitalang review; hindi ito kasalukuyang kumpirmasyon. Walang awtomatikong paglipat sa private storage.
+- [x] **Privacy:** Private na ang production flood-reports at profile-images. Na-verify ang settings at policies sa Storage API at database.
+- [x] **Targeted photo verification — PASSED:** Sa physical phone na may v1.2.2 (Build 5), lumabas ang sariling profile picture, annotated photo sa My Reports at larawan ng verified report ng ibang account sa Alerts. Nakita rin ng Official ang report thumbnail sa Cloudflare.
 - [ ] **Access at recovery:** Italaga ang Main Admin, maintenance contact at backup owner. Itala ang recovery procedure, iskedyul ng backup, retention at rollback owner. Huwag ilagay ang password o signing key sa dokumento.
 - [ ] **Orientation:** Ipakita ang QR, pagreport, pag-review at tamang paggamit ng alerts. Itala ang natanggap na access, mga limitasyon, petsa at pagpirma ng beneficiary.
 
@@ -145,10 +146,14 @@ Retest these on the appropriate authorized environment. Preserve the distinction
 - [ ] Verify clean installation and a supported upgrade separately. Confirm session and data retention. Never discard drafts to resolve a signing conflict.
 - [ ] Check Maps configuration for the release certificate and measure two-device verification to visible map marker and Alerts. Use designated test devices only for notifications.
 - [ ] Confirm parity of hosted admin files, authentication settings and browser cache. Test a fresh official session, archive, restoration, role changes, token renewal and missing media.
-- [ ] Inventory legacy clients and object references. Back up database, object bytes, policies and bucket settings, then rehearse restoration. Follow the [private storage procedure](../supabase/rollout/image-privacy/README.md) only after separate authorization.
-- [ ] Confirm beneficiary acceptance, support contacts, change window and rollback owner. Verify both bucket flags and access behavior after an approved transition. No deployment or live alerts are authorized by this checklist.
+- [ ] Plan full recovery separately: inventory legacy clients, obtain authorization for database and object backups, and rehearse restoration. The production privacy change backed up settings and policies only.
+- [ ] Confirm beneficiary acceptance, support contacts and rollback owner. Further production changes or live alerts require separate authorization.
 
 ## Progress log
+
+**2026-12-30 · Priority 4 — Targeted photo verification PASSED:** After both buckets became private, Android v1.2.2 displayed the custom avatar, owner report with wheel overlay and another resident’s verified photo in Alerts. Aggregate counts confirmed two distinct report owners. A Cloudflare Official saw the verified thumbnail in Brave. Read-only display checks only; no new upload, anonymous denial test or x10Hosting display check. Updated all three turnover documents. Next: assign support and recovery owners and record acceptance.
+
+**2026-12-30 10:41 PHT · Priority 4 — Production Storage Privacy:** Owner approved settings and policy backup only, not database or image copies. Saved before/after metadata locally outside Git. Applied staged report policy, removed broad report reads and report overwrites, kept owner profile rules and file limits. Confirmed both buckets public=false, seven policies and RLS on storage.objects and flood_reports. No live user photo tests. This supersedes older public-bucket status notes. Next: targeted role-based display confirmation; older public-only clients need an update.
 
 **2026-12-30 · Priority 4 — documentation only:** Aligned the checklist, handover and maintenance guide with v1.2.2 (5), the direct APK QR, official email delivery and deployed function versions. Earlier results retained; no tests rerun or production changes. Next: privacy decision, support assignments and beneficiary sign-off.
 
