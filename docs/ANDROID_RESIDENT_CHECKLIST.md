@@ -19,7 +19,7 @@ Huling update: 2026-12-30 · Priority 4 · **v1.2.2 (Build 5) — published.** H
 - [x] **Privacy:** Private na ang production flood-reports at profile-images. Na-verify ang settings at policies sa Storage API at database.
 - [x] **Targeted photo verification — PASSED:** Sa physical phone na may v1.2.2 (Build 5), lumabas ang sariling profile picture, annotated photo sa My Reports at larawan ng verified report ng ibang account sa Alerts. Nakita rin ng Official ang report thumbnail sa Cloudflare.
 - [ ] **Access at recovery:** Italaga ang Main Admin, maintenance contact at backup owner. Itala ang recovery procedure, iskedyul ng backup, retention at rollback owner. Huwag ilagay ang password o signing key sa dokumento.
-- [ ] **Orientation:** Ipakita ang QR, pagreport, pag-review at tamang paggamit ng alerts. Itala ang natanggap na access, mga limitasyon, petsa at pagpirma ng beneficiary.
+- [ ] **Orientation:** Ipakita ang QR, download website, pagreport, pag-review at tamang paggamit ng alerts. Itala ang natanggap na access, mga limitasyon, petsa at pagpirma ng beneficiary.
 
 ### Naunang ebidensiya at mga limitasyon
 
@@ -98,7 +98,7 @@ These features are implemented. Test them for regression rather than adding new 
 
 ## 🧪 Priority 4 — Final testing at release
 
-- [x] Direct GitHub QR ang ginagamit, hindi ang lumang draft na Cloudflare download page. Na-verify ang download at checksum.
+- [x] Gumagana ang [download website](https://floodwatch-download.pages.dev/) na may gabay sa pag-install at ang [direktang QR link](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk). Pareho ang target na APK. Na-verify ang checksum ng download mula sa QR.
 - [ ] Hindi pa naitala ang pag-install mula sa browser gamit ang phone camera scan. Iba ito sa nakumpletong in-place update.
 
 ### 2026-12-29 18:29 PHT — Physical signed APK, no test submissions
@@ -150,6 +150,10 @@ Retest these on the appropriate authorized environment. Preserve the distinction
 - [ ] Confirm beneficiary acceptance, support contacts and rollback owner. Further production changes or live alerts require separate authorization.
 
 ## Progress log
+
+**2026-12-30 · Priority 4 — Resident download website and QR verified:** After the owner deployed the site, the homepage and logo returned HTTP 200. The live HTML matched the prepared page. Its button and the existing direct QR use the same GitHub Latest asset. The button redirected to v1.2.2/FloodWatch.apk (HTTP 200, 316,496,502 bytes). The earlier full QR download matched the signed APK checksum. This closes the earlier 522 and deployment item. Next: show both routes during beneficiary orientation.
+
+**2026-12-30 · Priority 4 — Resident download page (local only):** The public Pages address returned HTTP 522; the dashboard showed no first deployment. Backed up the previous site. Replaced the fixed v1.2.1 link and stale metadata with GitHub latest APK and release-detail links. ZIP integrity passed (index.html and logo.jpg at root). HEAD checks followed both links to v1.2.2, HTTP 200. For future releases, attach FloodWatch.apk and mark the release Latest. No production change. Follow-up completed in the deployment entry above.
 
 **2026-12-30 · Priority 4 — Targeted photo verification PASSED:** After both buckets became private, Android v1.2.2 displayed the custom avatar, owner report with wheel overlay and another resident’s verified photo in Alerts. Aggregate counts confirmed two distinct report owners. A Cloudflare Official saw the verified thumbnail in Brave. Read-only display checks only; no new upload, anonymous denial test or x10Hosting display check. Updated all three turnover documents. Next: assign support and recovery owners and record acceptance.
 

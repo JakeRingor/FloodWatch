@@ -8,7 +8,9 @@ For authorized maintainers. This Markdown revision supersedes the October Word e
 
 ## Current release and support routes
 
+- **Download website:** [FloodWatch for residents](https://floodwatch-download.pages.dev/) is a separate Cloudflare Pages project, `floodwatch-download`, not the admin site. On 30 December 2026 the homepage and logo returned HTTP 200 after the first deployment. The live button resolved to the v1.2.2 APK. The QR goes straight to GitHub and works independently of Pages.
 - **Distribution:** The [resident QR destination](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk) follows the latest GitHub release. For a future update, keep the exact asset name `FloodWatch.apk` and mark the approved release **Latest**. Compare the download with the signed artifact by SHA-256, not rounded file size. The [v1.2.2 record](FLOODWATCH_HANDOVER.md#release-identity) contains the fixed download link, checksum and signer.
+- **Future releases:** No Pages upload or QR reprint is needed while the repository, latest asset URL and filename stay the same. Check the final version and file hash after publication. If only the site fails, check the production deployment in `floodwatch-download`. If both routes fail, check the GitHub release and attachment first. Do not change the admin site or Supabase to fix a download link.
 - **Source:** [gurs](https://github.com/JakeRingor/FloodWatch/tree/gurs) records Android changes at `afff7c7` and official-account functions at `8bd6ab9`. A source push does not update the public APK or deploy either website.
 - **Admin outage:** Open [Cloudflare](https://floodwatch-admin.pages.dev/) first. If only that host is unavailable, use [x10Hosting](https://floodwatch-admin.x10.mx/) manually. Both use the same Supabase data. Switching hosts neither restores data nor redirects existing links. Check the current record before repeating an action.
 

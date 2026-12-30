@@ -10,10 +10,12 @@ For the residents and barangay staff of Sta. Ana, Taytay, Rizal. The signed Andr
 
 | Audience | Entry point | What to do |
 |---|---|---|
-| Residents | [Latest APK — same destination as the QR](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk) | Use an Android 8.0+ phone. Open FloodWatch.apk, follow Android prompts, register and confirm the email. Ask the maintainer for help if installation is blocked. |
+| Residents | [Download page and installation guide](https://floodwatch-download.pages.dev/) · [Direct QR destination](https://github.com/VoidnessRez/FloodWatch-Download/releases/latest/download/FloodWatch.apk) | Use an Android 8.0+ phone. Open FloodWatch.apk, follow Android prompts, register and confirm the email. Ask the maintainer for help if installation is blocked. |
 | Officials | [Cloudflare primary](https://floodwatch-admin.pages.dev/) · [x10Hosting backup](https://floodwatch-admin.x10.mx/) | Sign in with an individual official account. Check existing reports and alerts before making changes. Both sites use the same backend. |
 | Main Admin | Manage Officials | Invite each official privately. A new invitation for the same email invalidates the previous unused link. Revoke unused test invitations. Delivery is not proof of role activation. |
 | Maintainer | [Source on gurs](https://github.com/JakeRingor/FloodWatch/tree/gurs) · [v1.2.2 release](https://github.com/VoidnessRez/FloodWatch-Download/releases/tag/v1.2.2) | Android changes: `afff7c7`. Official functions: `8bd6ab9`. Source and public APK releases are separate. |
+
+**How to share FloodWatch:** Send the website link in group chats so residents can read the Filipino installation guide. Use the existing QR on posters for a direct download. Both routes were verified for v1.2.2 on 30 December 2026. They follow the latest release, but residents still need to download and install updates themselves.
 
 **During orientation:** Show residents how to report from a safe location, distinguish observed depth from AI estimates, and check My Reports, Home and Alerts. Show staff how to review reports and manage alert expiry using examples, not live test alerts. If a report appears missing, check My Reports before submitting again.
 
@@ -59,7 +61,7 @@ Verify that the approved release key can be recovered from an encrypted backup. 
 | 1. Functionality | Verified reports refresh on subscription, reconnect and change, with a 30-second fallback while visible. Shared reports prefer original photos. | Check actual two-device delivery and recovery on a real network. Validate depth estimates against measured water levels. |
 | 2. UI redesign | Camera preview and JPEG share a viewport. The capture controls are outside the image. The form has six bilingual observed-depth choices. | Compare all four image edges before and after capture in both orientations. Test larger text and both themes. |
 | 3. Optional features | Existing features stay in scope for regression testing. | Defer new features unless requested. |
-| 4. Final testing and release | Signed APK published, QR download verified, production storage private and targeted photo checks passed. | Record ownership, recovery and beneficiary acceptance. |
+| 4. Final testing and release | Signed APK published, website and QR downloads verified, production storage private and targeted photo checks passed. | Record ownership, recovery and beneficiary acceptance. |
 
 The selected depth is a resident observation, not the AI result. Keep the choices from ankle through above-waist separate from the photo annotation. Use one eligible wheel only. A preview circle is not enough to report centimeters. Never infer zero depth from a missing estimate.
 
